@@ -49,8 +49,7 @@ export class ExecutionContext {
     /**
      * The event that caused this run. The entrypoint builds it from the
      * webhook's event and action names, or from the scheduled workflow's
-     * names, and the Core Engine passes it to `PluginRegistry.resolvePlugins`
-     * to decide which plugins run.
+     * names. Plugins inspect it in canHandle() to decide whether they apply.
      */
     public readonly trigger: Trigger,
     /**
@@ -80,11 +79,9 @@ export class ExecutionContext {
   /**
    * Checks that this execution context can be executed.
    *
-   * Requires `trigger` to be neither `undefined` nor `null`, `trigger.event`
-   * to be neither `undefined`, `null`, nor `''`, and `repository` to be
-   * neither `undefined` nor `null`. `payload`, `configuration`, and
-   * `deliveryId` are not checked; `configuration` in particular has not been
-   * loaded yet when an entrypoint builds the context.
+   * Requires a nonempty string event, a nonempty string action if supplied,
+   * and a repository. Payload, configuration, and delivery ID are optional
+   * for validation.
    *
    * @throws {ExecutionContextValidationError} with a message naming the failed
    *   field. Returns without throwing when every required field is present.
@@ -93,13 +90,21 @@ export class ExecutionContext {
     if (
       this.trigger === undefined ||
       this.trigger === null ||
-      this.trigger.event === undefined ||
-      this.trigger.event === null ||
+      typeof this.trigger.event !== 'string' ||
       this.trigger.event === ''
     ) {
       throw new ExecutionContextValidationError(
         'The execution context must define a trigger, and trigger.event ' +
-        'must be defined and non-empty.'
+        'must be a nonempty string.'
+      );
+    }
+    if (
+      this.trigger.action !== undefined &&
+      (typeof this.trigger.action !== 'string' || this.trigger.action === '')
+    ) {
+      throw new ExecutionContextValidationError(
+        'The execution context trigger.action must be a nonempty string ' +
+        'when provided.'
       );
     }
     if (this.repository === undefined || this.repository === null) {

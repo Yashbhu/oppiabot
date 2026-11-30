@@ -16,7 +16,6 @@
  * @fileoverview Oppiabot plugin contract and registration metadata.
  */
 
-import { Trigger } from './trigger';
 import { ConfigSchema } from '../types/repository_configuration';
 import { ExecutionContext } from './execution_context';
 
@@ -58,24 +57,6 @@ export interface PluginResult {
 }
 
 /**
- * Represents the registration information provided by a plugin to the Plugin
- * Registry during application initialization.
- */
-export interface PluginRegistrationMetadata {
-  /** Unique identifier of the plugin. */
-  name: string;
-  /**
-   * Execution triggers supported by the plugin. The cadence of scheduled
-   * executions is defined by the GitHub Actions workflow cron configuration
-   * rather than plugin metadata; supportedTriggers identifies which scheduled
-   * execution a plugin supports.
-   */
-  supportedTriggers: Trigger[];
-  /** Schema definition used to validate plugin-specific configuration. */
-  configSchema: ConfigSchema;
-}
-
-/**
  * Represents an isolated workflow implementation that can be executed by the
  * Core Engine for supported execution triggers, including GitHub events and
  * scheduled executions.
@@ -85,7 +66,25 @@ export interface PluginRegistrationMetadata {
  * Engine. Plugins are explicitly registered with the Plugin Registry during
  * application initialization.
  */
-export interface OppiabotPlugin extends PluginRegistrationMetadata {
+export interface OppiabotPlugin {
+  /** Unique identifier used to register the plugin. */
+  name: string;
+  /** Schema for the plugin's repository configuration. */
+  configSchema: ConfigSchema;
+
+  /**
+   * Returns whether the plugin can handle the supplied execution context.
+   *
+   * During selection, the caller supplies a validated context and selects
+   * this plugin only if the check returns true. Use the supplied data. The check
+   * must be synchronous, deterministic, and free of side effects. Fetch
+   * external data and perform workflow actions in execute().
+   *
+   * @param {ExecutionContext} context - The validated execution context.
+   * @returns {boolean} Whether the plugin can handle this execution.
+   */
+  canHandle(context: ExecutionContext): boolean;
+
   /**
    * Executes workflow-specific plugin logic for the given execution context.
    *
