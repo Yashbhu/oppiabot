@@ -29,14 +29,14 @@ import { createExecutionContext } from './testHelpers';
 describe('ExecutionContext', () => {
   describe('validate', () => {
     it('accepts a fully populated execution context', () => {
-      const context = createExecutionContext(new Trigger('pull_request', 'opened'));
+      const context = createExecutionContext({event: 'pull_request', action: 'opened'});
       assert.doesNotThrow(() => context.validate());
     });
 
     it('accepts an execution context without configuration', () => {
       const repository = new RepositoryContext('oppia', 'oppiabot', 'develop');
       const context = new ExecutionContext(
-        new Trigger('schedule', 'stale-sweep'),
+        {event: 'schedule', action: 'stale-sweep'},
         {},
         repository
       );
@@ -44,7 +44,7 @@ describe('ExecutionContext', () => {
     });
 
     it('rejects an execution context without a trigger', () => {
-      const context = createExecutionContext(new Trigger('pull_request', 'opened'));
+      const context = createExecutionContext({event: 'pull_request', action: 'opened'});
       (context as unknown as { trigger: Trigger }).trigger =
         undefined as unknown as Trigger;
       assert.throws(
@@ -57,35 +57,41 @@ describe('ExecutionContext', () => {
     });
 
     it('rejects an execution context with an empty trigger event', () => {
-      const context = createExecutionContext(new Trigger(''));
+      const context = createExecutionContext({event: ''});
       assert.throws(
         () => context.validate(),
         (err: Error) => (
           err instanceof ExecutionContextValidationError &&
-          err.message.includes('invalid trigger') &&
-          err.message.includes('non-empty')
+          err.message.includes('nonempty string')
         )
       );
     });
 
     it('rejects an execution context with an empty trigger action', () => {
-      const context = createExecutionContext(new Trigger('pull_request', ''));
+      const context = createExecutionContext({event: 'pull_request', action: ''});
       assert.throws(
         () => context.validate(),
         (err: Error) => (
           err instanceof ExecutionContextValidationError &&
-          err.message.includes('invalid trigger') &&
-          err.message.includes('non-empty')
+          err.message.includes('nonempty string')
         )
       );
     });
 
+    it('rejects an execution context with a null trigger action', () => {
+      const context = createExecutionContext({
+        event: 'pull_request',
+        action: null as unknown as string
+      });
+      assert.throws(() => context.validate(), /trigger\.action/);
+    });
+
     it('rejects an execution context without repository information', () => {
       const configuration = createExecutionContext(
-        new Trigger('pull_request', 'opened')
+        {event: 'pull_request', action: 'opened'}
       ).configuration;
       const context = new ExecutionContext(
-        new Trigger('pull_request', 'opened'),
+        {event: 'pull_request', action: 'opened'},
         {},
         undefined as unknown as RepositoryContext,
         configuration
@@ -101,7 +107,7 @@ describe('ExecutionContext', () => {
 
     it('rejects an execution context with an invalid repository', () => {
       const context = createExecutionContext(
-        new Trigger('pull_request', 'opened'),
+        {event: 'pull_request', action: 'opened'},
         { repository: new RepositoryContext('', 'oppiabot', 'develop') }
       );
       assert.throws(
@@ -121,7 +127,7 @@ describe('ExecutionContext', () => {
         settings: {}
       };
       const context = createExecutionContext(
-        new Trigger('pull_request', 'opened'),
+        {event: 'pull_request', action: 'opened'},
         {
           configuration: new RepositoryConfiguration('', {
             stale: pluginConfiguration
@@ -140,7 +146,7 @@ describe('ExecutionContext', () => {
 
     it('rejects an execution context whose plugin configuration is malformed', () => {
       const context = createExecutionContext(
-        new Trigger('pull_request', 'opened'),
+        {event: 'pull_request', action: 'opened'},
         {
           configuration: new RepositoryConfiguration('1.0', {
             stale: {
