@@ -16,10 +16,17 @@
  * @fileoverview ExecutionContext domain object.
  */
 
-import { Trigger } from './trigger';
 import { RepositoryContext } from '../types/repository';
 import { RepositoryConfiguration } from
   '../types/repository_configuration';
+
+/** The event that started a webhook or scheduled execution. */
+export interface Trigger {
+  /** The event name, such as 'pull_request' or 'schedule'. */
+  readonly event: string;
+  /** The event action or scheduled workflow name, if supplied. */
+  readonly action?: string;
+}
 
 /**
  * The raw event data for one execution, as received by the entrypoint.
