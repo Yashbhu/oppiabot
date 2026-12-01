@@ -22,7 +22,8 @@ import { PluginResult } from './plugin';
 import { PluginRegistry } from './pluginRegistry';
 
 /**
- * The Oppiabot Core Engine runs the plugins that apply to one execution.
+ * The Oppiabot Core Engine runs plugins applicable to the supplied
+ * ExecutionContext.
  *
  * A webhook handler or a scheduled workflow builds an `ExecutionContext` and
  * passes it to `execute()`. The engine validates the context, asks each
