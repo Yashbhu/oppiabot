@@ -17,7 +17,7 @@
  * Framework.
  */
 
-export type { Trigger } from './trigger';
+export type { Trigger } from './execution_context';
 export { ExecutionContext, ExecutionContextValidationError }
   from './execution_context';
 export {
