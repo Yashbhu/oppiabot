@@ -46,13 +46,9 @@ export type RuntimeEventPayload = Record<string, unknown>;
 /**
  * The input to a single Oppiabot execution.
  *
- * An entrypoint (a webhook handler or a scheduled workflow) constructs one
- * instance per triggered run and passes it to `CoreEngine.execute()`. The
- * engine passes that instance to each resolved plugin, or a copy carrying a
- * plugin-specific GitHub client. All fields are readonly, so their properties
- * cannot be reassigned through the typed API. The nested objects they
- * reference are not frozen, so plugins must treat them as read-only and must
- * not mutate them.
+ * Webhook and scheduled entrypoints supply the event and repository data.
+ * Callers must treat this instance and its referenced objects as read-only.
+ * Use `withGitHubClient()` to supply a different client in a copy.
  */
 export class ExecutionContext {
   constructor(
@@ -83,9 +79,8 @@ export class ExecutionContext {
      * `undefined` when the entrypoint supplied none; a plugin that performs
      * GitHub operations must handle that case.
      *
-     * The Core Engine gives each plugin a client whose Dry-Run mode reflects
-     * that plugin's `dry_run` configuration, so a plugin must use this client
-     * rather than constructing its own.
+     * Plugins use the supplied client so their GitHub operations follow its
+     * configured dry-run mode.
      */
     public readonly githubClient?: OppiabotGitHubClient,
     /**
