@@ -76,7 +76,9 @@ export class DeferredExecutionRequest {
  * finishes promptly. What keeps the timer is the runtime's responsibility:
  * the default `TimeoutDeferredExecutionScheduler` uses an in-process timer,
  * while a runtime whose process may be reclaimed before the delay elapses
- * supplies its own implementation, for example one backed by a task queue.
+ * must arrange for follow-up work to run independently of this process.
+ * The callback captures execution state in memory, so a durable integration
+ * needs a separate mechanism to store and reconstruct the work.
  */
 export interface DeferredExecutionScheduler {
   /**
@@ -114,11 +116,18 @@ export class TimeoutDeferredExecutionScheduler
    * @param {() => Promise<void>} run - The follow-up execution to run after
    *   the delay.
    * @returns {Promise<void>} Resolves immediately after the timer is armed.
+   * @throws {DeferredExecutionValidationError} if the delay exceeds the
+   *   Node.js timer limit of 2,147,483,647 milliseconds.
    */
-  schedule(
+  async schedule(
     request: DeferredExecutionRequest,
     run: () => Promise<void>
   ): Promise<void> {
+    if (request.delayMs > 2_147_483_647) {
+      throw new DeferredExecutionValidationError(
+        'The deferred execution delay exceeds the Node.js timer limit.'
+      );
+    }
     setTimeout(() => {
       run().catch((err) => {
         console.log(
@@ -127,7 +136,6 @@ export class TimeoutDeferredExecutionScheduler
         );
       });
     }, request.delayMs);
-    return Promise.resolve();
   }
 }
 
