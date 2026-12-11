@@ -37,20 +37,24 @@ import {
  * Creates a stub plugin for test purposes.
  *
  * @param {string} name - The plugin name.
- * @param {Trigger[]} supportedTriggers - The supported triggers.
+ * @param {Trigger[]} triggers - The triggers the plugin applies to.
  * @param {ConfigSchema} [configSchema] - The schema declared by the plugin.
  * @returns {OppiabotPlugin} A stub plugin.
  */
 function createStubPlugin(
   name: string,
-  supportedTriggers: Trigger[],
+  triggers: readonly Trigger[],
   configSchema: ConfigSchema = new ConfigSchema({}, [])
 ): OppiabotPlugin {
   return {
     name: name,
-    supportedTriggers: supportedTriggers,
     configSchema: configSchema,
-    async execute(context: ExecutionContext): Promise<PluginResult> {
+    canHandle: (context) => triggers.some((trigger) => (
+      context.trigger.event === trigger.event &&
+      (trigger.action === undefined ||
+        context.trigger.action === trigger.action)
+    )),
+    async execute(_context: ExecutionContext): Promise<PluginResult> {
       return {
         actions: [],
         message: name,
@@ -66,16 +70,14 @@ describe('PluginRegistry', () => {
       const registry = new PluginRegistry();
       const plugin = createStubPlugin(
         'pr-check',
-        [new Trigger('pull_request', 'opened')]
+        [{ event: 'pull_request', action: 'opened' }]
       );
       registry.register(plugin);
 
       assert.strictEqual(registry.getAllPlugins().length, 1);
       const metadata = registry.getRegistration('pr-check');
       assert.strictEqual(metadata?.name, 'pr-check');
-      assert.deepStrictEqual(metadata?.supportedTriggers, [
-        new Trigger('pull_request', 'opened'),
-      ]);
+      assert.strictEqual(metadata?.configSchema, plugin.configSchema);
       assert.strictEqual(registry.getRegistration('missing'), undefined);
     });
 
@@ -93,109 +95,73 @@ describe('PluginRegistry', () => {
   });
 
   describe('resolvePlugins', () => {
-    it('resolves an enabled plugin whose supported trigger matches', () => {
+    it('returns enabled plugins in registration order', () => {
       const registry = new PluginRegistry();
-      registry.register(
-        createStubPlugin('actions-not-triggered', [])
-      );
-      registry.register(
-        createStubPlugin('opened-check', [
-          new Trigger('pull_request', 'opened'),
-        ])
-      );
-      registry.register(
-        createStubPlugin('stale-sweeper', [
-          new Trigger('schedule', 'stale-sweep'),
-        ])
-      );
+      registry.register(createStubPlugin('first', []));
+      registry.register(createStubPlugin('second', []));
+      registry.register(createStubPlugin('third', []));
 
       const resolved = registry.resolvePlugins(createExecutionContext(
-        new Trigger('pull_request', 'opened'),
+        { event: 'pull_request', action: 'opened' },
         {
           configuration: createRepositoryConfiguration({
-            'opened-check': { enabled: true },
-            'stale-sweeper': { enabled: true }
+            'first': { enabled: true },
+            'third': { enabled: true },
+            'second': { enabled: true }
           })
         }
       ));
       assert.deepStrictEqual(
         resolved.map((plugin) => plugin.name),
-        ['opened-check']
+        ['first', 'second', 'third']
       );
     });
 
-    it('resolves an enabled scheduled plugin for its scheduled trigger', () => {
+    it('does not call canHandle when resolving enabled plugins', () => {
       const registry = new PluginRegistry();
-      registry.register(
-        createStubPlugin('stale-sweeper', [
-          new Trigger('schedule', 'stale-sweep'),
-        ])
-      );
-      registry.register(
-        createStubPlugin('reviewer-lag', [
-          new Trigger('schedule', 'reviewer-lag'),
-        ])
-      );
+      let calls = 0;
+      registry.register({
+        name: 'counted',
+        configSchema: new ConfigSchema({}, []),
+        canHandle: () => {
+          calls++;
+          return true;
+        },
+        execute: async () => ({ actions: [], message: '', success: true })
+      });
 
-      const resolved = registry.resolvePlugins(createExecutionContext(
-        new Trigger('schedule', 'stale-sweep'),
+      registry.resolvePlugins(createExecutionContext(
+        { event: 'pull_request', action: 'opened' },
         {
           configuration: createRepositoryConfiguration({
-            'stale-sweeper': { enabled: true },
-            'reviewer-lag': { enabled: true }
+            'counted': { enabled: true }
           })
         }
       ));
-      assert.deepStrictEqual(
-        resolved.map((plugin) => plugin.name),
-        ['stale-sweeper']
-      );
-    });
 
-    it('resolves an action-less registered trigger for all actions of its event', () => {
-      const registry = new PluginRegistry();
-      registry.register(
-        createStubPlugin('all-pr-checks', [new Trigger('pull_request')])
-      );
-
-      const resolved = registry.resolvePlugins(createExecutionContext(
-        new Trigger('pull_request', 'synchronize'),
-        {
-          configuration: createRepositoryConfiguration({
-            'all-pr-checks': { enabled: true }
-          })
-        }
-      ));
-      assert.deepStrictEqual(
-        resolved.map((plugin) => plugin.name),
-        ['all-pr-checks']
-      );
+      assert.strictEqual(calls, 0);
     });
 
     it('does not resolve a plugin the repository has not configured', () => {
       const registry = new PluginRegistry();
-      registry.register(
-        createStubPlugin('opened-check', [
-          new Trigger('pull_request', 'opened'),
-        ])
-      );
+      registry.register(createStubPlugin('opened-check', [
+        { event: 'pull_request', action: 'opened' },
+      ]));
 
       const resolved = registry.resolvePlugins(createExecutionContext(
-        new Trigger('pull_request', 'opened')
+        { event: 'pull_request', action: 'opened' }
       ));
       assert.deepStrictEqual(resolved, []);
     });
 
     it('does not resolve a plugin configured with enabled: false', () => {
       const registry = new PluginRegistry();
-      registry.register(
-        createStubPlugin('opened-check', [
-          new Trigger('pull_request', 'opened'),
-        ])
-      );
+      registry.register(createStubPlugin('opened-check', [
+        { event: 'pull_request', action: 'opened' },
+      ]));
 
       const resolved = registry.resolvePlugins(createExecutionContext(
-        new Trigger('pull_request', 'opened'),
+        { event: 'pull_request', action: 'opened' },
         {
           configuration: createRepositoryConfiguration({
             'opened-check': { enabled: false }
@@ -207,49 +173,26 @@ describe('PluginRegistry', () => {
 
     it('does not resolve plugins when the context carries no configuration', () => {
       const registry = new PluginRegistry();
-      registry.register(
-        createStubPlugin('opened-check', [
-          new Trigger('pull_request', 'opened'),
-        ])
-      );
+      registry.register(createStubPlugin('opened-check', [
+        { event: 'pull_request', action: 'opened' },
+      ]));
 
       const context = new ExecutionContext(
-        new Trigger('pull_request', 'opened'),
+        { event: 'pull_request', action: 'opened' },
         {},
         new RepositoryContext('oppia', 'oppiabot', 'develop')
       );
       assert.deepStrictEqual(registry.resolvePlugins(context), []);
     });
 
-    it('resolves no plugins when there is no matching trigger', () => {
-      const registry = new PluginRegistry();
-      registry.register(
-        createStubPlugin('stale-sweeper', [
-          new Trigger('schedule', 'stale-sweep'),
-        ])
-      );
-
-      const resolved = registry.resolvePlugins(createExecutionContext(
-        new Trigger('pull_request', 'opened'),
-        {
-          configuration: createRepositoryConfiguration({
-            'stale-sweeper': { enabled: true }
-          })
-        }
-      ));
-      assert.deepStrictEqual(resolved, []);
-    });
-
     it('ignores a configured plugin that is not registered', () => {
       const registry = new PluginRegistry();
-      registry.register(
-        createStubPlugin('opened-check', [
-          new Trigger('pull_request', 'opened'),
-        ])
-      );
+      registry.register(createStubPlugin('opened-check', [
+        { event: 'pull_request', action: 'opened' },
+      ]));
 
       const resolved = registry.resolvePlugins(createExecutionContext(
-        new Trigger('pull_request', 'opened'),
+        { event: 'pull_request', action: 'opened' },
         {
           configuration: createRepositoryConfiguration({
             'opened-check': { enabled: true },
@@ -263,44 +206,49 @@ describe('PluginRegistry', () => {
       );
     });
 
-    it('raises PluginResolutionError when an enabled plugin configuration is invalid', () => {
+    it('validates enabled settings before applicability is checked', () => {
       const registry = new PluginRegistry();
-      registry.register(createStubPlugin(
-        'stale-sweeper',
-        [new Trigger('schedule', 'stale-sweep')],
-        new ConfigSchema(
+      let canHandleCalls = 0;
+      registry.register({
+        name: 'needs-settings',
+        configSchema: new ConfigSchema(
           { stale_days: { type: 'number' } },
           ['stale_days']
-        )
-      ));
+        ),
+        canHandle: () => {
+          canHandleCalls++;
+          return false;
+        },
+        execute: async () => ({ actions: [], message: '', success: true })
+      });
 
       assert.throws(
         () => registry.resolvePlugins(createExecutionContext(
-          new Trigger('schedule', 'stale-sweep'),
+          { event: 'pull_request', action: 'opened' },
           {
             configuration: createRepositoryConfiguration({
-              'stale-sweeper': { enabled: true, settings: {} }
+              'needs-settings': { enabled: true, settings: {} }
             })
           }
         )),
         (err) => (
           err instanceof PluginResolutionError &&
-          err.message.includes('stale-sweeper') &&
-          err.message.includes('schedule.stale-sweep')
+          err.message.includes('needs-settings')
         )
       );
+      assert.strictEqual(canHandleCalls, 0);
     });
 
     it('does not resolve a plugin whose configuration entry is null', () => {
       const registry = new PluginRegistry();
       registry.register(
         createStubPlugin('opened-check', [
-          new Trigger('pull_request', 'opened'),
+          { event: 'pull_request', action: 'opened' },
         ])
       );
 
       const context = new ExecutionContext(
-        new Trigger('pull_request', 'opened'),
+        { event: 'pull_request', action: 'opened' },
         {},
         new RepositoryContext('oppia', 'oppiabot', 'develop'),
         new RepositoryConfiguration('1.0', {
