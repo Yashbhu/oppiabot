@@ -47,19 +47,23 @@ const fakeApiClient: GitHubApiClient = {
  * Creates a stub scheduled plugin that records its executions.
  *
  * @param {string} name - The plugin name.
- * @param {Trigger[]} supportedTriggers - The triggers the plugin handles.
+ * @param {Trigger[]} triggers - The triggers the plugin handles.
  * @param {PluginResult[]} [executions] - Array collecting execution records.
  * @returns {OppiabotPlugin} A stub plugin.
  */
 function createScheduledStubPlugin(
   name: string,
-  supportedTriggers: Trigger[],
+  triggers: readonly Trigger[],
   executions: PluginResult[] = []
 ): OppiabotPlugin {
   return {
     name: name,
-    supportedTriggers: supportedTriggers,
     configSchema: new ConfigSchema({}, []),
+    canHandle: (context) => triggers.some((trigger) => (
+      context.trigger.event === trigger.event &&
+      (trigger.action === undefined ||
+        context.trigger.action === trigger.action)
+    )),
     execute: async (): Promise<PluginResult> => {
       const result: PluginResult = {
         actions: [],
@@ -164,7 +168,10 @@ describe('createScheduledExecution', () => {
     const registry = new PluginRegistry();
     registry.register({
       name: 'stale-sweeper',
-      supportedTriggers: [new Trigger('schedule', 'stale-sweep')],
+      canHandle: (context) => (
+        context.trigger.event === 'schedule' &&
+        context.trigger.action === 'stale-sweep'
+      ),
       configSchema: new ConfigSchema({}, []),
       execute: async (context): Promise<PluginResult> => {
         await context.githubClient!.getIssue(7);
@@ -198,7 +205,7 @@ describe('createScheduledExecution', () => {
     registry.register(
       createScheduledStubPlugin(
         'stale-sweeper',
-        [new Trigger('schedule', 'stale-sweep')],
+        [{ event: 'schedule', action: 'stale-sweep' }],
         executions
       )
     );
@@ -224,7 +231,7 @@ describe('createScheduledExecution', () => {
     registry.register(
       createScheduledStubPlugin(
         'reviewer-lag-monitor',
-        [new Trigger('schedule', 'reviewer-lag-digest')],
+        [{ event: 'schedule', action: 'reviewer-lag-digest' }],
         executions
       )
     );
@@ -249,7 +256,7 @@ describe('createScheduledExecution', () => {
     registry.register(
       createScheduledStubPlugin(
         'cla-check',
-        [new Trigger('pull_request', 'opened')],
+        [{ event: 'pull_request', action: 'opened' }],
         executions
       )
     );
@@ -293,7 +300,7 @@ describe('createScheduledExecution', () => {
     registry.register(
       createScheduledStubPlugin(
         'stale-sweeper',
-        [new Trigger('schedule', 'stale-sweep')],
+        [{ event: 'schedule', action: 'stale-sweep' }],
         executions
       )
     );
