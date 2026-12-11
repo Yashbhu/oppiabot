@@ -28,10 +28,8 @@ import { PluginConfiguration } from '../types/repository_configuration';
  * Plugins are explicitly registered during application initialization, each
  * with a name, configuration schema, applicability check, and execute handler.
  *
- * The registry owns registration order, enablement filtering, and validation
- * of enabled plugins' settings. It does not decide applicability: the Core
- * Engine calls each enabled plugin's `canHandle()` once and coordinates
- * selection and execution.
+ * Preserves registration order and validates settings for plugins the
+ * repository enables.
  */
 export class PluginRegistry {
   private readonly pluginsByName: Map<string, OppiabotPlugin>;
@@ -92,8 +90,8 @@ export class PluginRegistry {
    * Only registered plugins are considered, so configuration may declare a
    * plugin before it is registered.
    *
-   * Applicability is not decided here: the Core Engine calls `canHandle()` on
-   * each returned plugin. Plugins are returned in registration order.
+   * Plugins are returned in registration order. A returned plugin still
+   * needs to accept the execution through its own `canHandle()` method.
    *
    * @param {ExecutionContext} context - Execution context carrying the
    *   repository configuration that enables plugins.
