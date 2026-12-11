@@ -513,7 +513,7 @@ export class OppiabotGitHubClient {
    *
    * @param {number} issueNumber - Number of the issue or pull request.
    * @param {string} body - Comment body in Markdown.
-   * @returns {Promise<number>} The HTTP status of the successful response.
+   * @returns {Promise<number>} The GitHub success status, or 200 in Dry-Run.
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   async createComment(issueNumber: number, body: string): Promise<number> {
@@ -528,7 +528,7 @@ export class OppiabotGitHubClient {
    *
    * @param {number} issueNumber - Number of the issue or pull request.
    * @param {string[]} labels - Labels to add.
-   * @returns {Promise<number>} The HTTP status of the successful response.
+   * @returns {Promise<number>} The GitHub success status, or 200 in Dry-Run.
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   async addLabels(issueNumber: number, labels: string[]): Promise<number> {
@@ -543,7 +543,7 @@ export class OppiabotGitHubClient {
    *
    * @param {number} issueNumber - Number of the issue or pull request.
    * @param {string} label - Label to remove.
-   * @returns {Promise<number>} The HTTP status of the successful response.
+   * @returns {Promise<number>} The GitHub success status, or 200 in Dry-Run.
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   async removeLabel(issueNumber: number, label: string): Promise<number> {
@@ -558,7 +558,7 @@ export class OppiabotGitHubClient {
    *
    * @param {number} issueNumber - Number of the issue or pull request.
    * @param {string[]} assignees - Usernames to assign.
-   * @returns {Promise<number>} The HTTP status of the successful response.
+   * @returns {Promise<number>} The GitHub success status, or 200 in Dry-Run.
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   async addAssignees(
@@ -576,7 +576,7 @@ export class OppiabotGitHubClient {
    *
    * @param {number} issueNumber - Number of the issue or pull request.
    * @param {string[]} assignees - Usernames to unassign.
-   * @returns {Promise<number>} The HTTP status of the successful response.
+   * @returns {Promise<number>} The GitHub success status, or 200 in Dry-Run.
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   async removeAssignees(
@@ -593,7 +593,7 @@ export class OppiabotGitHubClient {
    * Closes an issue or pull request.
    *
    * @param {number} issueNumber - Number of the issue or pull request.
-   * @returns {Promise<number>} The HTTP status of the successful response.
+   * @returns {Promise<number>} The GitHub success status, or 200 in Dry-Run.
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   async closeIssue(issueNumber: number): Promise<number> {
@@ -622,9 +622,9 @@ export class OppiabotGitHubClient {
   /**
    * Performs a mutation scoped to the client's repository.
    *
-   * In Dry-Run mode the request is recorded and logged instead of sent, and
-   * the mutation is reported as successful. The plugin therefore observes the
-   * same control flow as a live run without changing repository state.
+   * Dry-Run records and logs the intended mutation, then returns synthetic HTTP
+   * 200. Actual GitHub success statuses can differ by endpoint. Callers that
+   * support both modes should interpret any 2xx status as success.
    *
    * @param {string} route - GitHub REST route to request.
    * @param {Object} [parameters] - Route parameters and request body.
