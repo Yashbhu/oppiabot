@@ -246,9 +246,11 @@ export function extractRepositoryContext(
  * @param {WebhookRequest} request - The webhook delivery.
  * @param {CloudFunctionDependencies} dependencies - The collaborators used to
  *   process the delivery.
- * @returns {Promise<WebhookResponse>} The HTTP response for the delivery.
- * @throws {Error} if loading the configuration or executing the plugins fails
- *   for a reason other than a malformed request.
+ * @returns {Promise<WebhookResponse>} 401 for an invalid signature, 400 for
+ *   a malformed request, or 200 when the engine resolves. The engine logs
+ *   individual plugin failures, which do not change the HTTP status.
+ * @throws {Error} if client setup, configuration loading, or the engine
+ *   rejects the delivery outside the malformed-request checks.
  */
 export async function handleGitHubWebhook(
   request: WebhookRequest,
