@@ -33,12 +33,7 @@ import {
  * `execute()`. The engine validates the context, selects and runs plugins,
  * and logs the results.
  *
- * Webhook handlers and scheduled workflows pass an `ExecutionContext` to
- * `execute()`. The engine validates the context, selects and runs plugins,
- * and logs the results.
- *
  * Plugins may schedule a follow-up without holding the current run open.
- * A plugin's dry-run client records GitHub mutations and still allows reads.
  * A plugin's dry-run client records GitHub mutations and still allows reads.
  */
 export class CoreEngine {
