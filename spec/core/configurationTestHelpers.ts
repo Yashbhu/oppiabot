@@ -21,7 +21,6 @@ import {
   OppiabotPlugin,
   PluginRegistry,
   RepositoryFileReader,
-  Trigger
 } from '../../src/core';
 import { ConfigSchema, RepositoryContext } from '../../src/types';
 
@@ -74,7 +73,7 @@ export function createStubPlugin(
 ): OppiabotPlugin {
   return {
     name: name,
-    supportedTriggers: [new Trigger('pull_request', 'opened')],
+    canHandle: () => true,
     configSchema: configSchema,
     execute: async () => ({ actions: [], message: '', success: true })
   };

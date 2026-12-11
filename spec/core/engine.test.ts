@@ -99,19 +99,22 @@ function captureLogs(): {logs: string[]; restore: () => void} {
  * Creates a stub plugin that resolves to a configurable result.
  *
  * @param {string} name - The plugin name.
- * @param {Trigger[]} supportedTriggers - The supported triggers.
+ * @param {Trigger[]} triggers - The supported triggers.
  * @param {(context: ExecutionContext) => Promise<PluginResult>} execute - The
  *   execution handler.
  * @returns {OppiabotPlugin} A stub plugin.
  */
 function createStubPlugin(
   name: string,
-  supportedTriggers: Trigger[],
+  triggers: Trigger[],
   execute: (context: ExecutionContext) => Promise<PluginResult>
 ): OppiabotPlugin {
   return {
     name: name,
-    supportedTriggers: supportedTriggers,
+    canHandle: ({trigger}) => triggers.some((candidate) => (
+      candidate.event === trigger.event &&
+      (candidate.action === undefined || candidate.action === trigger.action)
+    )),
     configSchema: new ConfigSchema({}, []),
     execute: execute,
   };
@@ -127,6 +130,15 @@ function successfulResult(message: string): PluginResult {
   return { actions: [], message: message, success: true };
 }
 
+
+function createPredicatePlugin(
+  name: string,
+  canHandle: OppiabotPlugin['canHandle'],
+  execute: () => Promise<PluginResult>
+): OppiabotPlugin {
+  return {name, canHandle, configSchema: new ConfigSchema({}, []), execute};
+}
+
 describe('CoreEngine', () => {
   it('executes all applicable plugins and reports their results', async () => {
     const { logs, restore } = captureLogs();
@@ -135,7 +147,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'plugin-a',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           executed.push('plugin-a');
           return successfulResult('a');
@@ -143,7 +155,7 @@ describe('CoreEngine', () => {
       ));
       registry.register(createStubPlugin(
         'plugin-b',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           executed.push('plugin-b');
           return successfulResult('b');
@@ -152,7 +164,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'plugin-a': { enabled: true },
             'plugin-b': { enabled: true }
@@ -176,7 +188,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'stale-sweeper',
-        [new Trigger('schedule', 'stale-sweep')],
+        [{event: 'schedule', action: 'stale-sweep'}],
         async () => {
           executed.push('stale-sweeper');
           return successfulResult('stale');
@@ -185,7 +197,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'stale-sweeper': { enabled: true }
           })
@@ -208,7 +220,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'failing-plugin',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           executed.push('failing-plugin');
           throw new Error('boom');
@@ -216,7 +228,7 @@ describe('CoreEngine', () => {
       ));
       registry.register(createStubPlugin(
         'healthy-plugin',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           executed.push('healthy-plugin');
           return successfulResult('ok');
@@ -225,7 +237,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'failing-plugin': { enabled: true },
             'healthy-plugin': { enabled: true }
@@ -253,7 +265,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'stack-plugin',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           throw new Error('boom');
         }
@@ -261,7 +273,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'stack-plugin': { enabled: true }
           })
@@ -283,7 +295,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'string-thrower',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           throw 'boom';
         }
@@ -291,7 +303,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'string-thrower': { enabled: true }
           })
@@ -315,13 +327,13 @@ describe('CoreEngine', () => {
       }) as () => Promise<PluginResult>;
       registry.register(createStubPlugin(
         'sync-thrower',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         syncThrower
       ));
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'sync-thrower': { enabled: true }
           })
@@ -343,7 +355,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'fail-one',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           executed.push('fail-one');
           throw new Error('one');
@@ -351,7 +363,7 @@ describe('CoreEngine', () => {
       ));
       registry.register(createStubPlugin(
         'fail-two',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           executed.push('fail-two');
           throw new Error('two');
@@ -359,7 +371,7 @@ describe('CoreEngine', () => {
       ));
       registry.register(createStubPlugin(
         'healthy-three',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           executed.push('healthy-three');
           return { actions: [], message: 'ok', success: true };
@@ -368,7 +380,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'fail-one': { enabled: true },
             'fail-two': { enabled: true },
@@ -395,13 +407,13 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'invalid-result-plugin',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => undefined as unknown as PluginResult
       ));
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'invalid-result-plugin': { enabled: true }
           })
@@ -421,7 +433,8 @@ describe('CoreEngine', () => {
     const registry = new PluginRegistry();
     registry.register({
       name: 'needs-settings',
-      supportedTriggers: [new Trigger('pull_request', 'opened')],
+      canHandle: ({trigger}) =>
+        trigger.event === 'pull_request' && trigger.action === 'opened',
       configSchema: new ConfigSchema(
         { stale_days: { type: 'number' } },
         ['stale_days']
@@ -435,7 +448,7 @@ describe('CoreEngine', () => {
     const engine = new CoreEngine(registry);
     await assert.rejects(
       engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'needs-settings': { enabled: true }
           })
@@ -452,7 +465,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'self-reporting',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => ({
           actions: [],
           message: 'could not find the upstream file',
@@ -462,7 +475,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'self-reporting': { enabled: true }
           })
@@ -487,7 +500,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'object-thrower',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async () => {
           throw { reason: 'custom failure', code: 42 };
         }
@@ -495,7 +508,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'object-thrower': { enabled: true }
           })
@@ -511,12 +524,57 @@ describe('CoreEngine', () => {
     }
   });
 
+  it('checks applicability once in order and isolates predicate failures', async () => {
+    const {logs, restore} = captureLogs();
+    const calls: string[] = [];
+    try {
+      const registry = new PluginRegistry();
+      registry.register(createPredicatePlugin('broken', () => {
+        calls.push('check broken');
+        throw new Error('predicate failed');
+      }, async () => {
+        calls.push('run broken');
+        return successfulResult('broken');
+      }));
+      registry.register(createPredicatePlugin('healthy', ({trigger, payload}) => {
+        calls.push('check healthy');
+        return trigger.event === 'push' && payload.forced === true;
+      }, async () => {
+        calls.push('run healthy');
+        return successfulResult('healthy');
+      }));
+
+      await new CoreEngine(registry).execute(
+        createExecutionContext({event: 'push'}, {
+          payload: {forced: true},
+          configuration: createRepositoryConfiguration({
+            broken: {},
+            healthy: {},
+          }),
+        })
+      );
+
+      assert.deepStrictEqual(calls, [
+        'check broken', 'check healthy', 'run healthy',
+      ]);
+      assert.ok(logs.some((line) =>
+        line.includes("'broken' failed in canHandle()") &&
+        line.includes('predicate failed')
+      ));
+      assert.ok(logs.some((line) =>
+        line.includes('Executed 1 plugin(s): 1 succeeded, 0 failed.')
+      ));
+    } finally {
+      restore();
+    }
+  });
+
   it('rejects an invalid execution context', async () => {
     const registry = new PluginRegistry();
     const engine = new CoreEngine(registry);
 
     const invalidContext = createExecutionContext(
-      new Trigger('pull_request', 'opened')
+      {event: 'pull_request', action: 'opened'}
     );
     (invalidContext as unknown as { trigger: unknown }).trigger = undefined;
 
@@ -531,7 +589,7 @@ describe('CoreEngine', () => {
     const engine = new CoreEngine(registry);
 
     const context = createExecutionContext(
-      new Trigger(null as unknown as string)
+      {event: null as unknown as string}
     );
 
     await assert.rejects(
@@ -549,7 +607,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'dry-run-plugin',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async (context) => {
           const client = context.githubClient;
           assert.ok(client !== undefined);
@@ -562,7 +620,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'dry-run-plugin': {enabled: true, dry_run: true}
           }),
@@ -587,7 +645,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'live-plugin',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async (context) => {
           const client = context.githubClient;
           assert.ok(client !== undefined);
@@ -600,7 +658,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'live-plugin': {enabled: true, dry_run: false}
           }),
@@ -624,7 +682,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'dry-run-plugin',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async (context) => {
           const client = context.githubClient;
           assert.ok(client !== undefined);
@@ -635,7 +693,7 @@ describe('CoreEngine', () => {
       ));
       registry.register(createStubPlugin(
         'live-plugin',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async (context) => {
           const client = context.githubClient;
           assert.ok(client !== undefined);
@@ -647,7 +705,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'dry-run-plugin': {enabled: true, dry_run: true},
             'live-plugin': {enabled: true, dry_run: false}
@@ -671,7 +729,7 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'configured-live-plugin',
-        [new Trigger('pull_request', 'opened')],
+        [{event: 'pull_request', action: 'opened'}],
         async (context) => {
           const client = context.githubClient;
           assert.ok(client !== undefined);
@@ -683,7 +741,7 @@ describe('CoreEngine', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext(new Trigger('pull_request', 'opened'), {
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
             'configured-live-plugin': {enabled: true, dry_run: false}
           }),
