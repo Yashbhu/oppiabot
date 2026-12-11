@@ -46,19 +46,22 @@ export function captureLogs(): {logs: string[]; restore: () => void} {
  * Creates a stub plugin that resolves to a configurable result.
  *
  * @param {string} name - The plugin name.
- * @param {Trigger[]} supportedTriggers - The supported triggers.
+ * @param {Trigger[]} triggers - The supported triggers.
  * @param {(context: ExecutionContext) => Promise<PluginResult>} execute - The
  *   execution handler.
  * @returns {OppiabotPlugin} A stub plugin.
  */
 export function createStubPlugin(
   name: string,
-  supportedTriggers: Trigger[],
+  triggers: Trigger[],
   execute: (context: ExecutionContext) => Promise<PluginResult>
 ): OppiabotPlugin {
   return {
     name: name,
-    supportedTriggers: supportedTriggers,
+    canHandle: ({trigger}) => triggers.some((candidate) => (
+      candidate.event === trigger.event &&
+      (candidate.action === undefined || candidate.action === trigger.action)
+    )),
     configSchema: new ConfigSchema({}, []),
     execute: execute,
   };

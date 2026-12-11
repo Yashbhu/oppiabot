@@ -16,12 +16,19 @@
  * @fileoverview ExecutionContext domain object.
  */
 
-import { Trigger } from './trigger';
 import { OppiabotGitHubClient } from './oppiabot_github_client';
 import { RepositoryContext } from '../types/repository';
 import { RepositoryConfiguration } from
   '../types/repository_configuration';
 import { DeferredExecutionRequest } from './deferredExecution';
+
+/** The event that started a webhook or scheduled execution. */
+export interface Trigger {
+  /** The event name, such as 'pull_request' or 'schedule'. */
+  readonly event: string;
+  /** The event action or scheduled workflow name, if supplied. */
+  readonly action?: string;
+}
 
 /**
  * The raw event data for one execution, as received by the entrypoint.
@@ -51,8 +58,7 @@ export class ExecutionContext {
     /**
      * The event that caused this run. The entrypoint builds it from the
      * webhook's event and action names, or from the scheduled workflow's
-     * names, and the Core Engine passes it to `PluginRegistry.resolvePlugins`
-     * to decide which plugins run.
+     * names. Plugins inspect it in canHandle() to decide whether they apply.
      */
     public readonly trigger: Trigger,
     /**
@@ -121,13 +127,10 @@ export class ExecutionContext {
   /**
    * Checks that this execution context can be executed.
    *
-   * Requires `trigger` and `repository` to be present and to satisfy their own
-   * `validate()` methods: `Trigger.validate()` rejects an undefined, null, or
-   * empty event and a null or empty action, and `RepositoryContext.validate()`
-   * rejects an undefined, null, or empty owner, name, or default branch. When
-   * `configuration` is provided its own `validate()` is called too, and the
-   * same applies to `deferredRequest`. `payload`, `githubClient`, and
-   * `deliveryId` carry no constraints here, so they are not inspected.
+   * Requires a trigger with a nonempty string event and, if supplied, a
+   * nonempty string action. The repository and any supplied configuration or
+   * deferred request must pass their validate() methods. This method does not
+   * inspect payload, githubClient, or deliveryId.
    *
    * @throws {ExecutionContextValidationError} if the trigger, repository,
    *   or provided configuration is invalid. The error identifies the
@@ -135,19 +138,24 @@ export class ExecutionContext {
    *   Returns without throwing if every check passes.
    */
   validate(): void {
-    if (this.trigger === undefined || this.trigger === null) {
+    if (
+      this.trigger === undefined ||
+      this.trigger === null ||
+      typeof this.trigger.event !== 'string' ||
+      this.trigger.event === ''
+    ) {
       throw new ExecutionContextValidationError(
-        'The execution context must define a trigger.'
+        'The execution context must define a trigger, and trigger.event ' +
+        'must be a nonempty string.'
       );
     }
-    try {
-      this.trigger.validate();
-    } catch (error) {
-      const errorMessage = (
-        error instanceof Error ? error.message : String(error)
-      );
+    if (
+      this.trigger.action !== undefined &&
+      (typeof this.trigger.action !== 'string' || this.trigger.action === '')
+    ) {
       throw new ExecutionContextValidationError(
-        'The execution context contains an invalid trigger: ' + errorMessage
+        'The execution context trigger.action must be a nonempty string ' +
+        'when provided.'
       );
     }
     if (this.repository === undefined || this.repository === null) {
