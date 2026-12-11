@@ -13,22 +13,13 @@
 // limitations under the License.
 
 /**
- * @fileoverview Plugin registration and resolution.
+ * @fileoverview Plugin registration.
  */
 
 import { OppiabotPlugin, PluginResolutionError }
   from './plugin';
-import { PluginRegistrationMetadata } from './plugin';
-import { Trigger } from './trigger';
 
-/**
- * Maintains the list of available Oppiabot plugins and resolves the plugins
- * applicable to a given execution.
- *
- * Plugins are explicitly registered with the registry during application
- * initialization. Each registration provides the plugin's name, supported
- * triggers, configuration schema, and execution handler.
- */
+/** Stores explicitly registered plugins in registration order. */
 export class PluginRegistry {
   private readonly pluginsByName: Map<string, OppiabotPlugin>;
 
@@ -53,61 +44,11 @@ export class PluginRegistry {
   }
 
   /**
-   * Returns the registration metadata of a registered plugin.
-   *
-   * @param {string} name - Name of the plugin.
-   * @returns {PluginRegistrationMetadata | undefined} The plugin registration
-   *   metadata, or undefined if no plugin with the given name is registered.
-   */
-  getRegistration(name: string): PluginRegistrationMetadata | undefined {
-    const plugin = this.pluginsByName.get(name);
-    if (plugin === undefined) {
-      return undefined;
-    }
-    return this.toRegistrationMetadata(plugin);
-  }
-
-  /**
-   * Returns all registered plugins.
+   * Returns all registered plugins in registration order.
    *
    * @returns {OppiabotPlugin[]} All registered plugins.
    */
   getAllPlugins(): OppiabotPlugin[] {
     return Array.from(this.pluginsByName.values());
-  }
-
-  /**
-   * Resolves the registered plugins whose supported triggers match the given
-   * trigger.
-   *
-   * A registered trigger with an explicitly specified action matches only the
-   * corresponding event and action. A registered trigger without an action
-   * matches all actions for the specified event.
-   *
-   * @param {Trigger} trigger - The trigger received by the Core Engine.
-   * @returns {OppiabotPlugin[]} The plugins applicable to the trigger.
-   */
-  resolvePlugins(trigger: Trigger): OppiabotPlugin[] {
-    return this.getAllPlugins().filter(
-      (plugin) => plugin.supportedTriggers.some(
-        (supportedTrigger) => supportedTrigger.matches(trigger)
-      )
-    );
-  }
-
-  /**
-   * Converts a plugin into its registration metadata representation.
-   *
-   * @param {OppiabotPlugin} plugin - The plugin to convert.
-   * @returns {PluginRegistrationMetadata} The plugin registration metadata.
-   */
-  private toRegistrationMetadata(
-    plugin: OppiabotPlugin
-  ): PluginRegistrationMetadata {
-    return {
-      name: plugin.name,
-      supportedTriggers: plugin.supportedTriggers,
-      configSchema: plugin.configSchema,
-    };
   }
 }

@@ -18,8 +18,7 @@ import {
   OppiabotPlugin,
   PluginResolutionError,
   PluginResult,
-  PluginRegistry,
-  Trigger
+  PluginRegistry
 } from '../../src/core';
 import { ConfigSchema } from '../../src/types';
 import { ExecutionContext } from '../../src/core';
@@ -28,16 +27,12 @@ import { ExecutionContext } from '../../src/core';
  * Creates a stub plugin for test purposes.
  *
  * @param {string} name - The plugin name.
- * @param {Trigger[]} supportedTriggers - The supported triggers.
  * @returns {OppiabotPlugin} A stub plugin.
  */
-function createStubPlugin(
-  name: string,
-  supportedTriggers: Trigger[]
-): OppiabotPlugin {
+function createStubPlugin(name: string): OppiabotPlugin {
   return {
     name: name,
-    supportedTriggers: supportedTriggers,
+    canHandle: () => true,
     configSchema: new ConfigSchema({}, []),
     async execute(context: ExecutionContext): Promise<PluginResult> {
       return {
@@ -50,86 +45,25 @@ function createStubPlugin(
 }
 
 describe('PluginRegistry', () => {
-  it('stores registered plugins and returns their metadata', () => {
+  it('returns registered plugins in registration order', () => {
     const registry = new PluginRegistry();
-    const plugin = createStubPlugin(
-      'pr-check',
-      [new Trigger('pull_request', 'opened')]
-    );
-    registry.register(plugin);
+    const first = createStubPlugin('first');
+    const second = createStubPlugin('second');
+    registry.register(first);
+    registry.register(second);
 
-    assert.strictEqual(registry.getAllPlugins().length, 1);
-    const metadata = registry.getRegistration('pr-check');
-    assert.strictEqual(metadata?.name, 'pr-check');
-    assert.deepStrictEqual(metadata?.supportedTriggers, [
-      new Trigger('pull_request', 'opened'),
-    ]);
-    assert.strictEqual(registry.getRegistration('missing'), undefined);
+    assert.deepStrictEqual(registry.getAllPlugins(), [first, second]);
   });
 
   it('rejects duplicate plugin registration', () => {
     const registry = new PluginRegistry();
-    registry.register(createStubPlugin('dup', []));
+    registry.register(createStubPlugin('dup'));
     assert.throws(
-      () => registry.register(createStubPlugin('dup', [])),
+      () => registry.register(createStubPlugin('dup')),
       (err) => (
         err instanceof PluginResolutionError &&
         err.message.includes('dup')
       )
     );
-  });
-
-  it('resolves plugins whose supported trigger matches the incoming trigger', () => {
-    const registry = new PluginRegistry();
-    registry.register(
-      createStubPlugin('actions-not-triggered', [])
-    );
-    registry.register(
-      createStubPlugin('opened-check', [
-        new Trigger('pull_request', 'opened'),
-      ])
-    );
-    registry.register(
-      createStubPlugin('stale-sweeper', [
-        new Trigger('schedule', 'stale-sweep'),
-      ])
-    );
-
-    const resolved = registry.resolvePlugins(
-      new Trigger('pull_request', 'opened')
-    );
-    assert.deepStrictEqual(
-      resolved.map((plugin) => plugin.name),
-      ['opened-check']
-    );
-  });
-
-  it('resolves an action-less registered trigger for all actions of its event', () => {
-    const registry = new PluginRegistry();
-    registry.register(
-      createStubPlugin('all-pr-checks', [new Trigger('pull_request')])
-    );
-
-    const resolved = registry.resolvePlugins(
-      new Trigger('pull_request', 'synchronize')
-    );
-    assert.deepStrictEqual(
-      resolved.map((plugin) => plugin.name),
-      ['all-pr-checks']
-    );
-  });
-
-  it('resolves no plugins when there is no matching trigger', () => {
-    const registry = new PluginRegistry();
-    registry.register(
-      createStubPlugin('stale-sweeper', [
-        new Trigger('schedule', 'stale-sweep'),
-      ])
-    );
-
-    const resolved = registry.resolvePlugins(
-      new Trigger('pull_request', 'opened')
-    );
-    assert.deepStrictEqual(resolved, []);
   });
 });
