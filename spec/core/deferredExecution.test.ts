@@ -85,6 +85,15 @@ describe('TimeoutDeferredExecutionScheduler', () => {
     await waitFor(() => timeline.includes('ran'));
   });
 
+  it('rejects a delay above the Node.js timer limit', async () => {
+    const scheduler = new TimeoutDeferredExecutionScheduler();
+    await assert.rejects(
+      scheduler.schedule(new DeferredExecutionRequest(2_147_483_648),
+        async () => { assert.fail('The deferred work must not run.'); }),
+      DeferredExecutionValidationError
+    );
+  });
+
   it('logs a deferred work failure instead of raising it', async () => {
     const { logs, restore } = captureLogs();
     try {
