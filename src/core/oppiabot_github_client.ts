@@ -431,12 +431,11 @@ export class OppiabotGitHubClient {
   /**
    * Lists the files changed in a pull request.
    *
-   * Every page is read because plugins evaluate the complete changed-file set
-   * (for example review dismissal for late file changes), and a truncated
-   * file list would miss files that require action.
+   * Reads the paginated REST results. GitHub caps this endpoint at 3,000
+   * files per pull request, so reaching the cap can indicate truncation.
    *
    * @param {number} pullRequestNumber - Number of the pull request.
-   * @returns {Promise<ChangedFile[]>} All files changed in the pull request.
+   * @returns {Promise<ChangedFile[]>} The files returned by GitHub.
    * @throws {OppiabotGitHubClientError} if the changed files cannot be read.
    */
   async listChangedFiles(pullRequestNumber: number): Promise<ChangedFile[]> {

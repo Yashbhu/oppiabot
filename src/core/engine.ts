@@ -29,23 +29,12 @@ import {
 /**
  * The Oppiabot Core Engine runs the plugins that apply to one execution.
  *
- * A webhook handler or a scheduled workflow builds an `ExecutionContext` and
- * passes it to `execute()`. The engine validates the context, gets the enabled plugins and checks each plugin's canHandle(), executes those plugins, and
- * reports their results. The engine coordinates execution; it does not return
- * a result summary to its caller.
+ * Webhook handlers and scheduled workflows pass an `ExecutionContext` to
+ * `execute()`. The engine validates the context, selects and runs plugins,
+ * and logs the results.
  *
- * Webhook and scheduled executions follow the same code path. Their triggers
- * and payloads reflect the event or scheduled workflow that started each
- * execution. If a plugin throws, the engine records a failed result for that
- * plugin and continues with the other matching plugins. A plugin that needs to
- * re-evaluate repository state after a delay requests deferral instead of
- * waiting; the engine schedules the follow-up run and does not hold the
- * current execution open.
- *
- * When the execution context carries a GitHub client, the engine gives each
- * plugin a client configured from that plugin's `dry_run` configuration.
- * Dry-Run plugins therefore reach GitHub for reads but record, rather than
- * perform, their intended mutations.
+ * Plugins may schedule a follow-up without holding the current run open.
+ * A plugin's dry-run client records GitHub mutations and still allows reads.
  */
 export class CoreEngine {
   constructor(
@@ -62,16 +51,11 @@ export class CoreEngine {
   /**
    * Executes the plugins applicable to the current execution.
    *
-   * Calls canHandle() once for each enabled plugin in registration order,
-   * executes the plugins that accept the context, and reports the
-   * aggregated results. Produces exactly one result per resolved plugin, in
-   * registration order, for reporting.
-   *
-   * Failures are isolated per plugin: a plugin that throws, or resolves to a
-   * value that is not a `PluginResult`, does not stop the remaining plugins
-   * from running, and does not reject this promise. Its failure is reported as
-   * a result with `success: false`, and the original error's stack trace is
-   * preserved in the report.
+   * Checks each enabled plugin's `canHandle()` once in registration order.
+   * Predicate failures are logged separately and skip that plugin. Selected
+   * plugins run in the same order. A thrown error or invalid result is recorded
+   * as a failed execution, and the engine continues with the remaining plugins.
+   * Error stacks are logged when available.
    *
    * @param {ExecutionContext} context - Execution context carrying the trigger,
    *   event payload, repository, and repository configuration. Must satisfy
@@ -360,29 +344,30 @@ function isPluginResult(result: unknown): result is PluginResult {
 /**
  * Describes a thrown value for a failed result message.
  *
- * An `Error` is described by its stack trace, or by its string form when it has
- * no stack. A thrown string is used as-is. Any other value, such as a plain
- * object, is serialized with `JSON.stringify` so its contents are not lost; if
- * serialization is impossible or yields nothing, the value's string form is
- * used instead.
+ * Prefers an Error's stack, then a JSON or string representation. Uses a
+ * fixed description when the thrown value cannot be formatted.
  *
  * @param {unknown} thrown - The value a plugin threw.
  * @returns {string} A description of the thrown value.
  */
 function describeError(thrown: unknown): string {
-  if (thrown instanceof Error) {
-    return thrown.stack ?? String(thrown);
-  }
   if (typeof thrown === 'string') {
     return thrown;
   }
   try {
+    if (thrown instanceof Error) {
+      return thrown.stack ?? String(thrown);
+    }
     const serialized = JSON.stringify(thrown);
     if (serialized !== undefined) {
       return serialized;
     }
   } catch {
-    // Not serializable (for example, a circular reference); use String below.
+    // Try the string representation if formatting failed.
   }
-  return String(thrown);
+  try {
+    return String(thrown);
+  } catch {
+    return 'An unprintable value was thrown.';
+  }
 }

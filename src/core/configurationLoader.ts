@@ -175,7 +175,8 @@ export class ConfigurationLoader {
       throw new ConfigurationLoadError(
         `Could not load ${OPPIABOT_CONFIG_PATH} from ` +
         `${repository.getFullName()} at ref ${repository.default_branch}: ` +
-        errorMessage
+        errorMessage,
+        error
       );
     }
     return contents;
@@ -273,7 +274,8 @@ export class ConfigurationLoader {
         error instanceof Error ? error.message : String(error)
       );
       throw new ConfigurationLoadError(
-        `Could not parse ${OPPIABOT_CONFIG_PATH} as YAML: ${errorMessage}`
+        `Could not parse ${OPPIABOT_CONFIG_PATH} as YAML: ${errorMessage}`,
+        error
       );
     }
   }
@@ -472,7 +474,7 @@ export class ConfigurationLoader {
  * Error thrown when the repository configuration file cannot be loaded.
  */
 export class ConfigurationLoadError extends Error {
-  constructor(message: string) {
+  constructor(message: string, public readonly cause?: unknown) {
     super(message);
     this.name = 'ConfigurationLoadError';
   }
