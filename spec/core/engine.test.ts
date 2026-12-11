@@ -18,6 +18,7 @@ import {
   CoreEngine,
   ExecutionContextValidationError,
   OppiabotPlugin,
+  PluginResolutionError,
   PluginResult,
   PluginRegistry,
   Trigger
@@ -238,6 +239,269 @@ describe('CoreEngine', () => {
       assert.ok(failure !== undefined);
       assert.match(failure, /Error: boom/);
       assert.match(failure, /at .*engine\.test/);
+    } finally {
+      restore();
+    }
+  });
+
+  it('isolates a plugin that throws a non-Error value', async () => {
+    const { logs, restore } = captureLogs();
+    try {
+      const registry = new PluginRegistry();
+      registry.register(createStubPlugin(
+        'string-thrower',
+        [{event: 'pull_request', action: 'opened'}],
+        async () => {
+          throw 'boom';
+        }
+      ));
+
+      const engine = new CoreEngine(registry);
+      await engine.execute(
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+          configuration: createRepositoryConfiguration({
+            'string-thrower': { enabled: true }
+          })
+        })
+      );
+
+      const failure = logs.find((line) => line.includes('string-thrower'));
+      assert.ok(failure !== undefined);
+      assert.match(failure, /boom/);
+    } finally {
+      restore();
+    }
+  });
+
+  it('isolates a plugin that throws synchronously', async () => {
+    const { logs, restore } = captureLogs();
+    try {
+      const registry = new PluginRegistry();
+      const syncThrower = (() => {
+        throw new Error('sync boom');
+      }) as () => Promise<PluginResult>;
+      registry.register(createStubPlugin(
+        'sync-thrower',
+        [{event: 'pull_request', action: 'opened'}],
+        syncThrower
+      ));
+
+      const engine = new CoreEngine(registry);
+      await engine.execute(
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+          configuration: createRepositoryConfiguration({
+            'sync-thrower': { enabled: true }
+          })
+        })
+      );
+
+      const failure = logs.find((line) => line.includes('sync-thrower'));
+      assert.ok(failure !== undefined);
+      assert.match(failure, /sync boom/);
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps running after several plugins fail', async () => {
+    const { logs, restore } = captureLogs();
+    const executed: string[] = [];
+    try {
+      const registry = new PluginRegistry();
+      registry.register(createStubPlugin(
+        'fail-one',
+        [{event: 'pull_request', action: 'opened'}],
+        async () => {
+          executed.push('fail-one');
+          throw new Error('one');
+        }
+      ));
+      registry.register(createStubPlugin(
+        'fail-two',
+        [{event: 'pull_request', action: 'opened'}],
+        async () => {
+          executed.push('fail-two');
+          throw new Error('two');
+        }
+      ));
+      registry.register(createStubPlugin(
+        'healthy-three',
+        [{event: 'pull_request', action: 'opened'}],
+        async () => {
+          executed.push('healthy-three');
+          return { actions: [], message: 'ok', success: true };
+        }
+      ));
+
+      const engine = new CoreEngine(registry);
+      await engine.execute(
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+          configuration: createRepositoryConfiguration({
+            'fail-one': { enabled: true },
+            'fail-two': { enabled: true },
+            'healthy-three': { enabled: true }
+          })
+        })
+      );
+
+      assert.deepStrictEqual(
+        executed,
+        ['fail-one', 'fail-two', 'healthy-three']
+      );
+      assert.ok(
+        logs.some((line) => line.includes('3 plugin(s): 1 succeeded, 2 failed'))
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it('treats a value that is not a PluginResult as a failed result', async () => {
+    const { logs, restore } = captureLogs();
+    try {
+      const registry = new PluginRegistry();
+      registry.register(createStubPlugin(
+        'invalid-result-plugin',
+        [{event: 'pull_request', action: 'opened'}],
+        async () => undefined as unknown as PluginResult
+      ));
+
+      const engine = new CoreEngine(registry);
+      await engine.execute(
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+          configuration: createRepositoryConfiguration({
+            'invalid-result-plugin': { enabled: true }
+          })
+        })
+      );
+
+      assert.ok(
+        logs.some((line) => line.includes('not a PluginResult'))
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it('rejects when an enabled plugin has invalid configuration', async () => {
+    const executed: string[] = [];
+    const registry = new PluginRegistry();
+    registry.register({
+      name: 'needs-settings',
+      canHandle: ({trigger}) =>
+        trigger.event === 'pull_request' && trigger.action === 'opened',
+      configSchema: new ConfigSchema(
+        { stale_days: { type: 'number' } },
+        ['stale_days']
+      ),
+      execute: async () => {
+        executed.push('needs-settings');
+        return successfulResult('ok');
+      }
+    });
+
+    const engine = new CoreEngine(registry);
+    await assert.rejects(
+      engine.execute(
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+          configuration: createRepositoryConfiguration({
+            'needs-settings': { enabled: true }
+          })
+        })
+      ),
+      (err) => err instanceof PluginResolutionError
+    );
+    assert.deepStrictEqual(executed, []);
+  });
+
+  it('names the plugin when reporting a failure it reported itself', async () => {
+    const { logs, restore } = captureLogs();
+    try {
+      const registry = new PluginRegistry();
+      registry.register(createStubPlugin(
+        'self-reporting',
+        [{event: 'pull_request', action: 'opened'}],
+        async () => ({
+          actions: [],
+          message: 'could not find the upstream file',
+          success: false
+        })
+      ));
+
+      const engine = new CoreEngine(registry);
+      await engine.execute(
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+          configuration: createRepositoryConfiguration({
+            'self-reporting': { enabled: true }
+          })
+        })
+      );
+
+      assert.ok(
+        logs.some(
+          (line) =>
+            line.includes("Plugin 'self-reporting' failed") &&
+            line.includes('could not find the upstream file')
+        )
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it('describes a plugin that throws a non-Error object', async () => {
+    const { logs, restore } = captureLogs();
+    try {
+      const registry = new PluginRegistry();
+      registry.register(createStubPlugin(
+        'object-thrower',
+        [{event: 'pull_request', action: 'opened'}],
+        async () => {
+          throw { reason: 'custom failure', code: 42 };
+        }
+      ));
+
+      const engine = new CoreEngine(registry);
+      await engine.execute(
+        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+          configuration: createRepositoryConfiguration({
+            'object-thrower': { enabled: true }
+          })
+        })
+      );
+
+      const failure = logs.find((line) => line.includes('object-thrower'));
+      assert.ok(failure !== undefined);
+      assert.match(failure, /"reason":"custom failure"/);
+      assert.match(failure, /"code":42/);
+    } finally {
+      restore();
+    }
+  });
+
+  it('continues when a thrown value cannot be formatted', async () => {
+    const {logs, restore} = captureLogs();
+    try {
+      const thrown = Object.create(null);
+      thrown.self = thrown;
+      const registry = new PluginRegistry();
+      registry.register(createPredicatePlugin('broken', () => true, async () => {
+        throw thrown;
+      }));
+      registry.register(createPredicatePlugin('healthy', () => true, async () =>
+        successfulResult('healthy')
+      ));
+
+      await new CoreEngine(registry).execute(
+        createExecutionContext({event: 'push'}, {
+          configuration: createRepositoryConfiguration({broken: {}, healthy: {}})
+        })
+      );
+
+      assert.ok(logs.some((line) => line.includes('An unprintable value was thrown.')));
+      assert.ok(logs.some((line) =>
+        line.includes('2 plugin(s): 1 succeeded, 1 failed.')
+      ));
     } finally {
       restore();
     }
