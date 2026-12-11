@@ -797,7 +797,7 @@ describe('Dummy plugin end-to-end pipeline', () => {
         assert.ok(
           logs.some(
             (line) =>
-              line.includes('Applicability check failed') &&
+              line.includes('failed in canHandle()') &&
               line.includes('dummy-broken') &&
               line.includes('predicate boom')
           )
