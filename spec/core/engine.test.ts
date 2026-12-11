@@ -479,6 +479,34 @@ describe('CoreEngine', () => {
     }
   });
 
+  it('continues when a thrown value cannot be formatted', async () => {
+    const {logs, restore} = captureLogs();
+    try {
+      const thrown = Object.create(null);
+      thrown.self = thrown;
+      const registry = new PluginRegistry();
+      registry.register(createPredicatePlugin('broken', () => true, async () => {
+        throw thrown;
+      }));
+      registry.register(createPredicatePlugin('healthy', () => true, async () =>
+        successfulResult('healthy')
+      ));
+
+      await new CoreEngine(registry).execute(
+        createExecutionContext({event: 'push'}, {
+          configuration: createRepositoryConfiguration({broken: {}, healthy: {}})
+        })
+      );
+
+      assert.ok(logs.some((line) => line.includes('An unprintable value was thrown.')));
+      assert.ok(logs.some((line) =>
+        line.includes('2 plugin(s): 1 succeeded, 1 failed.')
+      ));
+    } finally {
+      restore();
+    }
+  });
+
   it('checks applicability once in order and isolates predicate failures', async () => {
     const {logs, restore} = captureLogs();
     const calls: string[] = [];
