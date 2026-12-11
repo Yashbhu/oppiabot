@@ -16,74 +16,22 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CoreEngine,
-  ExecutionContextValidationError,
   OppiabotPlugin,
+  ExecutionContextValidationError,
   PluginResolutionError,
   PluginResult,
   PluginRegistry,
-  Trigger
 } from '../../src/core';
 import { ConfigSchema } from '../../src/types';
 import {
   createExecutionContext,
   createRepositoryConfiguration
 } from './testHelpers';
-
-/**
- * Captures console.log output for the duration of one test.
- *
- * The engine reports execution results through the log rather than a return
- * value, so tests read that output.
- *
- * @returns {object} The captured `logs` array and a `restore` callback.
- */
-function captureLogs(): {logs: string[]; restore: () => void} {
-  const logs: string[] = [];
-  const original = console.log;
-  console.log = (...args: unknown[]) => {
-    logs.push(args.map((arg) => String(arg)).join(' '));
-  };
-  return {
-    logs: logs,
-    restore: () => {
-      console.log = original;
-    },
-  };
-}
-
-/**
- * Creates a stub plugin that resolves to a configurable result.
- *
- * @param {string} name - The plugin name.
- * @param {Trigger[]} triggers - The supported triggers.
- * @param {() => Promise<PluginResult>} execute - The execution handler.
- * @returns {OppiabotPlugin} A stub plugin.
- */
-function createStubPlugin(
-  name: string,
-  triggers: Trigger[],
-  execute: () => Promise<PluginResult>
-): OppiabotPlugin {
-  return {
-    name: name,
-    canHandle: ({trigger}) => triggers.some((candidate) => (
-      candidate.event === trigger.event &&
-      (candidate.action === undefined || candidate.action === trigger.action)
-    )),
-    configSchema: new ConfigSchema({}, []),
-    execute: execute,
-  };
-}
-
-/**
- * Returns a successful plugin result with the given message.
- *
- * @param {string} message - The result message.
- * @returns {PluginResult} A successful result.
- */
-function successfulResult(message: string): PluginResult {
-  return { actions: [], message: message, success: true };
-}
+import {
+  captureLogs,
+  createStubPlugin,
+  successfulResult
+} from './engineTestHelpers';
 
 
 function createPredicatePlugin(
