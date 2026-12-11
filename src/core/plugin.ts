@@ -56,11 +56,9 @@ export interface PluginResult {
   /** Whether plugin execution completed successfully. */
   success: boolean;
   /**
-   * Set when the plugin wants to continue this work in a later execution
-   * instead of now, typically because it must wait for repository state to
-   * settle and then re-fetch it. The Core Engine schedules a follow-up run of
-   * the plugin after the requested delay and does not hold the current
-   * execution open. Leave unset for work that completes immediately.
+   * Requests a follow-up run of this plugin after the specified delay.
+   * A follow-up receives the request in `context.deferredRequest`. Omit this
+   * field when the plugin has finished its work.
    */
   deferred?: DeferredExecutionRequest;
 }
