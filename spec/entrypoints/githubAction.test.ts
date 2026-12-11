@@ -19,8 +19,7 @@ import {
   ConfigurationLoader,
   CoreEngine,
   ExecutionContext,
-  OppiabotGitHubClient,
-  Trigger
+  OppiabotGitHubClient
 } from '../../src/core';
 import { RepositoryConfiguration, RepositoryContext } from '../../src/types';
 import {
@@ -237,10 +236,10 @@ describe('handleScheduledExecution', () => {
 
     assert.strictEqual(contexts.length, 1);
     const context = contexts[0];
-    assert.ok(context.trigger instanceof Trigger);
-    assert.strictEqual(context.trigger.event, 'schedule');
-    assert.strictEqual(context.trigger.action, 'stale-sweep');
-    assert.strictEqual(context.trigger.toKey(), 'schedule.stale-sweep');
+    assert.deepStrictEqual(context.trigger, {
+      event: 'schedule',
+      action: 'stale-sweep'
+    });
   });
 
   it('passes a GitHub client for the run\'s repository', async () => {

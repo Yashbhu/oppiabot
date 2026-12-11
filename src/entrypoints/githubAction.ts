@@ -16,29 +16,28 @@
  * @fileoverview GitHub Actions scheduled entrypoint.
  *
  * This entrypoint turns a scheduled GitHub Actions workflow run into the
- * common `Trigger` and `ExecutionContext` used by the Core Engine. A
- * scheduled run carries no webhook payload: the cron expression determines
- * when the workflow runs, and the workflow's OPPIABOT_WORKFLOW_ID identifies
- * which scheduled execution started. The entrypoint converts that identifier
- * into a Trigger with event 'schedule' and the workflow identifier as its
- * action, so the PluginRegistry resolves scheduled plugins through the same
- * path that resolves webhook plugins. Workflow logic stays in plugins.
+ * common trigger and `ExecutionContext` used by the Core Engine. A scheduled
+ * run carries no webhook payload: the cron expression determines when the
+ * workflow runs, and the workflow's OPPIABOT_WORKFLOW_ID identifies which
+ * scheduled execution started. The entrypoint puts that identifier in a
+ * trigger with event 'schedule' and the workflow identifier as its action, so
+ * scheduled plugins are selected through the same `canHandle()` path as
+ * webhook plugins. Workflow logic stays in plugins.
  */
 
 import {
   ConfigurationLoader,
   CoreEngine,
   ExecutionContext,
-  OppiabotGitHubClient,
-  Trigger
+  OppiabotGitHubClient
 } from '../core';
 import { RuntimeEventPayload } from '../core/execution_context';
 import { RepositoryContext } from '../types';
 
 /**
  * Name of the environment variable a scheduled workflow sets to identify
- * itself, for example 'stale-sweep'. It becomes the Trigger's action, so
- * plugins register for the scheduled executions they handle.
+ * itself, for example 'stale-sweep'. It becomes the trigger's action, so
+ * plugins can select the scheduled executions they handle.
  */
 export const OPPIABOT_WORKFLOW_ID_ENV = 'OPPIABOT_WORKFLOW_ID';
 
@@ -99,9 +98,9 @@ export class ScheduledWorkflowError extends Error {
 /**
  * Resolves the scheduled workflow identifier from the environment.
  *
- * The identifier becomes the Trigger's action, so a scheduled workflow that
- * does not set OPPIABOT_WORKFLOW_ID has no way to resolve the plugins it
- * should run and fails before the Core Engine is invoked.
+ * The identifier becomes the trigger's action, so a scheduled workflow that
+ * does not set OPPIABOT_WORKFLOW_ID gives plugins no way to recognize the run
+ * and fails before the Core Engine is invoked.
  *
  * @param {ScheduledEnvironment} environment - The scheduled workflow
  *   environment.
@@ -193,8 +192,8 @@ export function buildScheduledPayload(
  * The workflow identifier and repository are read from the environment, the
  * repository configuration is loaded, and the resulting ExecutionContext,
  * carrying a GitHub client for the repository, is submitted to the Core Engine,
- * which resolves and executes the plugins registered for the
- * 'schedule.<workflowId>' trigger.
+ * which selects and executes the plugins whose `canHandle()` accepts the
+ * 'schedule' event and this workflow identifier.
  *
  * Failures are not converted into a result: an unset OPPIABOT_WORKFLOW_ID, an
  * environment that does not identify the repository, a configuration that
@@ -216,7 +215,7 @@ export async function handleScheduledExecution(
   const repository = extractScheduledRepositoryContext(config.environment);
   const configuration = await config.configurationLoader.load(repository);
   const context = new ExecutionContext(
-    new Trigger('schedule', workflowId),
+    { event: 'schedule', action: workflowId },
     buildScheduledPayload(workflowId, repository),
     repository,
     configuration,
