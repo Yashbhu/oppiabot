@@ -30,9 +30,7 @@ import {
  * The Oppiabot Core Engine runs the plugins that apply to one execution.
  *
  * A webhook handler or a scheduled workflow builds an `ExecutionContext` and
- * passes it to `execute()`. The engine validates the context, asks the plugin
- * registry for the registered plugins that both match the context's trigger
- * and are enabled by the repository configuration, executes those plugins, and
+ * passes it to `execute()`. The engine validates the context, gets the enabled plugins and checks each plugin's canHandle(), executes those plugins, and
  * reports their results. The engine coordinates execution; it does not return
  * a result summary to its caller.
  *
@@ -64,8 +62,8 @@ export class CoreEngine {
   /**
    * Executes the plugins applicable to the current execution.
    *
-   * Resolves the plugins that match `context.trigger` and are enabled by the
-   * repository configuration, then executes each of them and reports the
+   * Calls canHandle() once for each enabled plugin in registration order,
+   * executes the plugins that accept the context, and reports the
    * aggregated results. Produces exactly one result per resolved plugin, in
    * registration order, for reporting.
    *
@@ -90,7 +88,19 @@ export class CoreEngine {
   async execute(context: ExecutionContext): Promise<void> {
     context.validate();
 
-    const plugins = this.pluginRegistry.resolvePlugins(context);
+    const plugins: OppiabotPlugin[] = [];
+    for (const plugin of this.pluginRegistry.resolvePlugins(context)) {
+      try {
+        if (plugin.canHandle(context)) {
+          plugins.push(plugin);
+        }
+      } catch (error) {
+        console.log(
+          `[CoreEngine] Plugin '${plugin.name}' failed in canHandle():\n` +
+            describeError(error)
+        );
+      }
+    }
     const results: PluginResult[] = [];
     for (const plugin of plugins) {
       const result = await this.executePlugin(plugin, context);

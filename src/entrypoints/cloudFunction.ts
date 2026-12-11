@@ -16,9 +16,9 @@
  * @fileoverview Google Cloud Function webhook entrypoint.
  *
  * This entrypoint turns an authenticated GitHub webhook delivery into the
- * common `Trigger` and `ExecutionContext` used by the Core Engine. It does not
- * contain workflow logic: it verifies the delivery, normalizes the event into a
- * trigger, loads the repository configuration, and invokes the Core Engine.
+ * common trigger and `ExecutionContext` used by the Core Engine. It does not
+ * contain workflow logic: it verifies the delivery, normalizes the event into
+ * a trigger, loads the repository configuration, and invokes the Core Engine.
  */
 
 import { createHmac, timingSafeEqual } from 'crypto';
@@ -28,8 +28,7 @@ import {
   ConfigurationLoader,
   CoreEngine,
   ExecutionContext,
-  OppiabotGitHubClient,
-  Trigger
+  OppiabotGitHubClient
 } from '../core';
 import { RepositoryContext } from '../types';
 
@@ -285,7 +284,7 @@ export async function handleGitHubWebhook(
     repository
   );
   const context = new ExecutionContext(
-    new Trigger(normalized.event, normalized.action),
+    { event: normalized.event, action: normalized.action },
     normalized.payload,
     repository,
     configuration,

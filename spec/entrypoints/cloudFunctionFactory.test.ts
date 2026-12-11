@@ -20,8 +20,7 @@ import type { ServerResponse } from 'node:http';
 import {
   GitHubApiClient,
   OppiabotPlugin,
-  PluginRegistry,
-  Trigger
+  PluginRegistry
 } from '../../src/core';
 import { ConfigSchema, RepositoryContext } from '../../src/types';
 import {
@@ -272,7 +271,10 @@ describe('createWebhookFunction', () => {
     const executed: string[] = [];
     const plugin: OppiabotPlugin = {
       name: 'test-plugin',
-      supportedTriggers: [new Trigger('pull_request', 'opened')],
+      canHandle: (context) => (
+        context.trigger.event === 'pull_request' &&
+        context.trigger.action === 'opened'
+      ),
       configSchema: new ConfigSchema({}, []),
       execute: async () => {
         executed.push('test-plugin');
@@ -330,7 +332,10 @@ describe('createWebhookFunction', () => {
     const executed: string[] = [];
     const plugin: OppiabotPlugin = {
       name: 'test-plugin',
-      supportedTriggers: [new Trigger('pull_request', 'opened')],
+      canHandle: (context) => (
+        context.trigger.event === 'pull_request' &&
+        context.trigger.action === 'opened'
+      ),
       configSchema: new ConfigSchema({}, []),
       execute: async () => {
         executed.push('test-plugin');

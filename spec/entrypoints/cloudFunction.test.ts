@@ -21,8 +21,7 @@ import {
   CoreEngine,
   ExecutionContext,
   GitHubApiClient,
-  OppiabotGitHubClient,
-  Trigger
+  OppiabotGitHubClient
 } from '../../src/core';
 import { RepositoryConfiguration, RepositoryContext } from '../../src/types';
 import {
@@ -300,7 +299,9 @@ describe('handleGitHubWebhook', () => {
     assert.strictEqual(response.status, 200);
     assert.strictEqual(contexts.length, 1);
     const context = contexts[0];
-    assert.deepStrictEqual(context.trigger, new Trigger('pull_request', 'opened'));
+    assert.deepStrictEqual(context.trigger, {
+      event: 'pull_request', action: 'opened'
+    });
     assert.strictEqual(context.repository.getFullName(), 'oppia/oppiabot');
     assert.strictEqual(context.deliveryId, 'delivery-1');
     assert.ok(context.githubClient instanceof OppiabotGitHubClient);

@@ -19,7 +19,7 @@
  * configuration loader, the Core Engine, the plugin registry, and
  * OppiabotGitHubClient with a fake GitHub API. Only the GitHub API transport
  * and the wall-clock timer are substituted. The temporary `DummyPlugin`
- * exercises trigger resolution, configuration, GitHub operations, failure
+ * exercises applicability checks, configuration, GitHub operations, failure
  * isolation, Dry-Run, and deferred execution through that complete path.
  */
 
@@ -37,8 +37,7 @@ import {
   DeferredExecutionRequest,
   DeferredExecutionScheduler,
   OppiabotGitHubClient,
-  PluginRegistry,
-  Trigger
+  PluginRegistry
 } from '../../src/core';
 import type {
   GitHubApiClient,
@@ -355,11 +354,14 @@ describe('Dummy plugin end-to-end pipeline', () => {
       registry.register(new DummyPlugin());
       registry.register(new DummyPlugin(
         'dummy-any-action',
-        [new Trigger('pull_request')]
+        (context) => context.trigger.event === 'pull_request'
       ));
       registry.register(new DummyPlugin(
         'dummy-disabled',
-        [new Trigger('pull_request', 'opened')]
+        (context) => (
+          context.trigger.event === 'pull_request' &&
+          context.trigger.action === 'opened'
+        )
       ));
       const configuration = [
         'version: "1.0"',
@@ -752,5 +754,64 @@ describe('Dummy plugin end-to-end pipeline', () => {
         api.pullRequests[0].labels.map((label) => label.name),
         ['dummy-deferred']
       );
+    });
+
+  it('isolates an applicability failure through the webhook entrypoint',
+    async () => {
+      const registry = new PluginRegistry();
+      registry.register(new DummyPlugin('dummy-broken', () => {
+        throw new Error('predicate boom');
+      }));
+      registry.register(new DummyPlugin());
+      const api = new FakeGitHubApi([
+        'version: "1.0"',
+        'plugins:',
+        '  dummy-broken:',
+        '    enabled: true',
+        '    settings:',
+        '      comment: "Never runs."',
+        '      label: "dummy-broken"',
+        '  dummy-plugin:',
+        '    enabled: true',
+        '    settings:',
+        '      comment: "Healthy comment."',
+        '      label: "dummy-healthy"'
+      ].join('\n'), [createPullRequest(801)]);
+      const handler = createWebhookFunction({
+        webhookSecret: WEBHOOK_SECRET,
+        pluginRegistry: registry,
+        createApiClient: () => api
+      });
+      const {logs, restore} = captureLogs();
+      try {
+        const response = await deliverWebhook(
+          handler,
+          createPullRequestPayload(801, 'opened')
+        );
+
+        assert.strictEqual(response.statusCode, 200);
+        assert.deepStrictEqual(
+          api.pullRequests[0].labels.map((label) => label.name),
+          ['dummy-healthy']
+        );
+        assert.ok(
+          logs.some(
+            (line) =>
+              line.includes('Applicability check failed') &&
+              line.includes('dummy-broken') &&
+              line.includes('predicate boom')
+          )
+        );
+        assert.ok(
+          logs.some(
+            (line) => line.includes('1 plugin(s): 1 succeeded, 0 failed')
+          )
+        );
+        assert.ok(
+          !logs.some((line) => line.includes("Plugin 'dummy-broken' failed:"))
+        );
+      } finally {
+        restore();
+      }
     });
 });

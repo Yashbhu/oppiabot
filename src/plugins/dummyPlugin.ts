@@ -19,7 +19,7 @@
  * The plugin is deliberately small: it reads the pull request state through
  * `OppiabotGitHubClient`, comments on and labels pull requests that do not
  * already carry its configured label, and optionally defers its first run.
- * That exercises trigger resolution, repository configuration, GitHub
+ * That exercises applicability checks, repository configuration, GitHub
  * operations, Dry-Run, and deferred execution through the same entrypoints
  * and Core Engine a real plugin uses.
  *
@@ -46,16 +46,19 @@ import { ConfigSchema } from '../types';
 export const DUMMY_PLUGIN_NAME = 'dummy-plugin';
 
 /** Trigger for pull requests being opened. */
-export const DUMMY_WEBHOOK_TRIGGER = new Trigger('pull_request', 'opened');
+export const DUMMY_WEBHOOK_TRIGGER: Trigger = {
+  event: 'pull_request',
+  action: 'opened'
+};
 
 /** Workflow identifier for the dummy scheduled execution. */
 export const DUMMY_SCHEDULED_WORKFLOW_ID = 'dummy-sweep';
 
 /** Trigger for the dummy scheduled execution. */
-export const DUMMY_SCHEDULED_TRIGGER = new Trigger(
-  'schedule',
-  DUMMY_SCHEDULED_WORKFLOW_ID
-);
+export const DUMMY_SCHEDULED_TRIGGER: Trigger = {
+  event: 'schedule',
+  action: DUMMY_SCHEDULED_WORKFLOW_ID
+};
 
 /**
  * Configuration accepted by the dummy plugin.
@@ -93,18 +96,39 @@ export class DummyPlugin implements OppiabotPlugin {
   /**
    * @param {string} [name] - Plugin name; override to register more than one
    *   dummy instance, for example a failing one alongside a healthy one.
-   * @param {Trigger[]} [supportedTriggers] - Triggers the plugin handles.
-   *   Defaults to the opened webhook and dummy scheduled triggers.
+   * @param {(context: ExecutionContext) => boolean} [canHandlePredicate] -
+   *   Applicability check. Defaults to the opened webhook and dummy scheduled
+   *   triggers.
    */
   constructor(
     public readonly name: string = DUMMY_PLUGIN_NAME,
-    public readonly supportedTriggers: Trigger[] = [
-      DUMMY_WEBHOOK_TRIGGER,
-      DUMMY_SCHEDULED_TRIGGER
-    ]
+    private readonly canHandlePredicate: (
+      context: ExecutionContext
+    ) => boolean = (context) => (
+      (
+        context.trigger.event === DUMMY_WEBHOOK_TRIGGER.event &&
+        context.trigger.action === DUMMY_WEBHOOK_TRIGGER.action
+      ) || (
+        context.trigger.event === DUMMY_SCHEDULED_TRIGGER.event &&
+        context.trigger.action === DUMMY_SCHEDULED_TRIGGER.action
+      )
+    )
   ) {}
 
   readonly configSchema: ConfigSchema = DUMMY_PLUGIN_CONFIG_SCHEMA;
+
+  /**
+   * Returns whether this dummy instance applies to the execution.
+   *
+   * The default check reads only the supplied context's trigger, so it is a
+   * cheap, deterministic, side-effect-free applicability check.
+   *
+   * @param {ExecutionContext} context - The execution to check.
+   * @returns {boolean} Whether the plugin should execute.
+   */
+  canHandle(context: ExecutionContext): boolean {
+    return this.canHandlePredicate(context);
+  }
 
   /**
    * Runs the dummy workflow.
