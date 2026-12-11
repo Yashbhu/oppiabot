@@ -13,26 +13,25 @@
 // limitations under the License.
 
 /**
- * @fileoverview Plugin registration and trigger-based resolution.
+ * @fileoverview Plugin registration and enablement resolution.
  */
 
 import { OppiabotPlugin, PluginResolutionError }
   from './plugin';
-import { PluginRegistrationMetadata } from './plugin';
-import { Trigger } from './trigger';
 import { ExecutionContext } from './execution_context';
 import { PluginConfiguration } from '../types/repository_configuration';
 
 /**
  * Maintains the list of available Oppiabot plugins and resolves the plugins
- * applicable to a given execution.
+ * enabled for a given execution.
  *
  * Plugins are explicitly registered during application initialization, each
- * with a name, supported triggers, configuration schema, and execute handler.
+ * with a name, configuration schema, applicability check, and execute handler.
  *
- * The Core Engine asks the registry which plugins apply to an execution via
- * `resolvePlugins()`: a plugin applies only when a registered trigger matches
- * the received trigger and the repository configuration enables it.
+ * The registry owns registration order, enablement filtering, and validation
+ * of enabled plugins' settings. It does not decide applicability: the Core
+ * Engine calls each enabled plugin's `canHandle()` once and coordinates
+ * selection and execution.
  */
 export class PluginRegistry {
   private readonly pluginsByName: Map<string, OppiabotPlugin>;
@@ -61,10 +60,10 @@ export class PluginRegistry {
    * Returns the registration metadata of a registered plugin.
    *
    * @param {string} name - Name of the plugin.
-   * @returns {PluginRegistrationMetadata | undefined} The plugin registration
+   * @returns {Pick<OppiabotPlugin, 'name' | 'configSchema'> | undefined} The plugin registration
    *   metadata, or undefined if no plugin with the given name is registered.
    */
-  getRegistration(name: string): PluginRegistrationMetadata | undefined {
+  getRegistration(name: string): Pick<OppiabotPlugin, 'name' | 'configSchema'> | undefined {
     const plugin = this.pluginsByName.get(name);
     if (plugin === undefined) {
       return undefined;
@@ -82,53 +81,32 @@ export class PluginRegistry {
   }
 
   /**
-   * Resolves the registered plugins applicable to the current execution.
+   * Returns the registered plugins enabled for the current execution.
    *
-   * A plugin applies when both of these hold:
+   * A plugin is returned when the repository configuration declares it with
+   * `enabled: true` and its settings satisfy the schema the plugin registered.
+   * A context without a configuration enables nothing; a plugin absent from
+   * the configuration, or configured with `enabled: false`, is not returned.
+   * Only registered plugins are considered, so configuration may declare a
+   * plugin before it is registered.
    *
-   * - The received trigger matches one of the plugin's supported triggers,
-   *   using `Trigger.matches()`. A registered trigger with an action matches
-   *   only that action; a registered trigger without an action matches every
-   *   action for its event.
-   * - The repository configuration enables the plugin. A context without a
-   *   configuration enables nothing; a plugin that is absent from the
-   *   configuration, or configured with `enabled: false`, is not executed.
-   *
-   * Only registered plugins are considered. A configured plugin the registry
-   * does not know about is ignored, so configuration may declare a plugin
-   * before it is registered.
+   * Applicability is not decided here: the Core Engine calls `canHandle()` on
+   * each returned plugin. Plugins are returned in registration order.
    *
    * @param {ExecutionContext} context - Execution context carrying the
-   *   trigger to match and the repository configuration that enables plugins.
-   * @returns {OppiabotPlugin[]} The applicable plugins, in registration order.
+   *   repository configuration that enables plugins.
+   * @returns {OppiabotPlugin[]} The enabled plugins, in registration order.
    * @throws {PluginResolutionError} if an enabled plugin's configuration
    *   cannot be resolved against the schema the plugin registered.
    */
   resolvePlugins(context: ExecutionContext): OppiabotPlugin[] {
-    const applicablePlugins: OppiabotPlugin[] = [];
+    const enabledPlugins: OppiabotPlugin[] = [];
     for (const plugin of this.getAllPlugins()) {
-      if (!this.supportsTrigger(plugin, context.trigger)) {
-        continue;
+      if (this.isEnabled(plugin, context)) {
+        enabledPlugins.push(plugin);
       }
-      if (!this.isEnabled(plugin, context)) {
-        continue;
-      }
-      applicablePlugins.push(plugin);
     }
-    return applicablePlugins;
-  }
-
-  /**
-   * Returns whether a plugin declares support for the given trigger.
-   *
-   * @param {OppiabotPlugin} plugin - The registered plugin.
-   * @param {Trigger} trigger - The trigger received by the Core Engine.
-   * @returns {boolean} Whether any of the plugin's supported triggers match.
-   */
-  private supportsTrigger(plugin: OppiabotPlugin, trigger: Trigger): boolean {
-    return plugin.supportedTriggers.some(
-      (supportedTrigger) => supportedTrigger.matches(trigger)
-    );
+    return enabledPlugins;
   }
 
   /**
@@ -155,7 +133,7 @@ export class PluginRegistry {
     context: ExecutionContext
   ): boolean {
     const configuration = context.configuration;
-    if (configuration === undefined) {
+    if (configuration === undefined || configuration === null) {
       return false;
     }
     if (
@@ -182,8 +160,7 @@ export class PluginRegistry {
         error instanceof Error ? error.message : String(error)
       );
       throw new PluginResolutionError(
-        `Could not resolve plugin '${plugin.name}' for trigger ` +
-        `'${context.trigger.toKey()}': ${errorMessage}`
+        `Could not resolve plugin '${plugin.name}': ${errorMessage}`
       );
     }
     return true;
@@ -193,14 +170,13 @@ export class PluginRegistry {
    * Converts a plugin into its registration metadata representation.
    *
    * @param {OppiabotPlugin} plugin - The plugin to convert.
-   * @returns {PluginRegistrationMetadata} The plugin registration metadata.
+   * @returns {Pick<OppiabotPlugin, 'name' | 'configSchema'>} The plugin registration metadata.
    */
   private toRegistrationMetadata(
     plugin: OppiabotPlugin
-  ): PluginRegistrationMetadata {
+  ): Pick<OppiabotPlugin, 'name' | 'configSchema'> {
     return {
       name: plugin.name,
-      supportedTriggers: plugin.supportedTriggers,
       configSchema: plugin.configSchema,
     };
   }
