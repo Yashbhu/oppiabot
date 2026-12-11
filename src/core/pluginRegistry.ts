@@ -60,10 +60,12 @@ export class PluginRegistry {
    * Returns the registration metadata of a registered plugin.
    *
    * @param {string} name - Name of the plugin.
-   * @returns {Pick<OppiabotPlugin, 'name' | 'configSchema'> | undefined} The plugin registration
-   *   metadata, or undefined if no plugin with the given name is registered.
+   * @returns {Pick<OppiabotPlugin, 'name' | 'configSchema'> | undefined}
+   *   The registered name and schema, or undefined if the name is unknown.
    */
-  getRegistration(name: string): Pick<OppiabotPlugin, 'name' | 'configSchema'> | undefined {
+  getRegistration(
+    name: string
+  ): Pick<OppiabotPlugin, 'name' | 'configSchema'> | undefined {
     const plugin = this.pluginsByName.get(name);
     if (plugin === undefined) {
       return undefined;
@@ -141,8 +143,8 @@ export class PluginRegistry {
     ) {
       return false;
     }
-    const declaredConfiguration = configuration.plugins[plugin.name] as
-      PluginConfiguration | null | undefined;
+    const declaredConfiguration: PluginConfiguration | null | undefined =
+      configuration.plugins[plugin.name];
     if (
       declaredConfiguration === null ||
       declaredConfiguration === undefined ||
