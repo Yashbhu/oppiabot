@@ -86,26 +86,31 @@ export function captureLogs(): {logs: string[]; restore: () => void} {
 }
 
 /**
- * Creates a stub plugin that resolves to a configurable result.
+ * Creates a stub plugin that applies to the given triggers.
+ *
+ * The plugin's `canHandle()` derives applicability from the supplied context,
+ * as a real plugin would. A trigger without an action applies to every action
+ * of its event.
  *
  * @param {string} name - The plugin name.
- * @param {Trigger[]} triggers - The supported triggers.
+ * @param {Trigger[]} triggers - The triggers the plugin applies to.
  * @param {(context: ExecutionContext) => Promise<PluginResult>} execute - The
  *   execution handler.
  * @returns {OppiabotPlugin} A stub plugin.
  */
 export function createStubPlugin(
   name: string,
-  triggers: Trigger[],
+  triggers: readonly Trigger[],
   execute: (context: ExecutionContext) => Promise<PluginResult>
 ): OppiabotPlugin {
   return {
     name: name,
-    canHandle: ({trigger}) => triggers.some((candidate) => (
-      candidate.event === trigger.event &&
-      (candidate.action === undefined || candidate.action === trigger.action)
-    )),
     configSchema: new ConfigSchema({}, []),
+    canHandle: (context) => triggers.some((trigger) => (
+      context.trigger.event === trigger.event &&
+      (trigger.action === undefined ||
+        context.trigger.action === trigger.action)
+    )),
     execute: execute,
   };
 }

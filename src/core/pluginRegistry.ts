@@ -18,6 +18,7 @@
 
 import { OppiabotPlugin, PluginResolutionError }
   from './plugin';
+import { PluginRegistrationMetadata } from './plugin';
 import { ExecutionContext } from './execution_context';
 import { PluginConfiguration } from '../types/repository_configuration';
 
@@ -28,8 +29,10 @@ import { PluginConfiguration } from '../types/repository_configuration';
  * Plugins are explicitly registered during application initialization, each
  * with a name, configuration schema, applicability check, and execute handler.
  *
- * Preserves registration order and validates settings for plugins the
- * repository enables.
+ * The registry owns registration order, enablement filtering, and validation
+ * of enabled plugins' settings. It does not decide applicability: the Core
+ * Engine calls each enabled plugin's `canHandle()` once and coordinates
+ * selection and execution.
  */
 export class PluginRegistry {
   private readonly pluginsByName: Map<string, OppiabotPlugin>;
@@ -58,12 +61,10 @@ export class PluginRegistry {
    * Returns the registration metadata of a registered plugin.
    *
    * @param {string} name - Name of the plugin.
-   * @returns {Pick<OppiabotPlugin, 'name' | 'configSchema'> | undefined}
-   *   The registered name and schema, or undefined if the name is unknown.
+   * @returns {PluginRegistrationMetadata | undefined} The plugin registration
+   *   metadata, or undefined if no plugin with the given name is registered.
    */
-  getRegistration(
-    name: string
-  ): Pick<OppiabotPlugin, 'name' | 'configSchema'> | undefined {
+  getRegistration(name: string): PluginRegistrationMetadata | undefined {
     const plugin = this.pluginsByName.get(name);
     if (plugin === undefined) {
       return undefined;
@@ -90,8 +91,8 @@ export class PluginRegistry {
    * Only registered plugins are considered, so configuration may declare a
    * plugin before it is registered.
    *
-   * Plugins are returned in registration order. A returned plugin still
-   * needs to accept the execution through its own `canHandle()` method.
+   * Applicability is not decided here: the Core Engine calls `canHandle()` on
+   * each returned plugin. Plugins are returned in registration order.
    *
    * @param {ExecutionContext} context - Execution context carrying the
    *   repository configuration that enables plugins.
@@ -133,7 +134,7 @@ export class PluginRegistry {
     context: ExecutionContext
   ): boolean {
     const configuration = context.configuration;
-    if (configuration === undefined || configuration === null) {
+    if (configuration === undefined) {
       return false;
     }
     if (
@@ -141,8 +142,8 @@ export class PluginRegistry {
     ) {
       return false;
     }
-    const declaredConfiguration: PluginConfiguration | null | undefined =
-      configuration.plugins[plugin.name];
+    const declaredConfiguration = configuration.plugins[plugin.name] as
+      PluginConfiguration | null | undefined;
     if (
       declaredConfiguration === null ||
       declaredConfiguration === undefined ||
@@ -170,11 +171,11 @@ export class PluginRegistry {
    * Converts a plugin into its registration metadata representation.
    *
    * @param {OppiabotPlugin} plugin - The plugin to convert.
-   * @returns {Pick<OppiabotPlugin, 'name' | 'configSchema'>} The plugin registration metadata.
+   * @returns {PluginRegistrationMetadata} The plugin registration metadata.
    */
   private toRegistrationMetadata(
     plugin: OppiabotPlugin
-  ): Pick<OppiabotPlugin, 'name' | 'configSchema'> {
+  ): PluginRegistrationMetadata {
     return {
       name: plugin.name,
       configSchema: plugin.configSchema,

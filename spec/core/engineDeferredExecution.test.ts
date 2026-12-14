@@ -20,7 +20,7 @@ import {
   DeferredExecutionScheduler,
   ExecutionContext,
   OppiabotGitHubClient,
-  PluginRegistry,
+  PluginRegistry
 } from '../../src/core';
 import { RepositoryContext } from '../../src/types';
 import {
@@ -75,7 +75,7 @@ describe('CoreEngine deferred execution', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'review-switcher',
-        [{event: 'pull_request_review', action: 'submitted'}],
+        [{ event: 'pull_request_review', action: 'submitted' }],
         async (context) => {
           contexts.push(context);
           if (context.deferredRequest === undefined) {
@@ -95,7 +95,7 @@ describe('CoreEngine deferred execution', () => {
         repository
       );
       const context = new ExecutionContext(
-        {event: 'pull_request_review', action: 'submitted'},
+        { event: 'pull_request_review', action: 'submitted' },
         {},
         repository,
         createRepositoryConfiguration({'review-switcher': { enabled: true }}),
@@ -122,7 +122,7 @@ describe('CoreEngine deferred execution', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'review-switcher',
-        [{event: 'pull_request_review', action: 'submitted'}],
+        [{ event: 'pull_request_review', action: 'submitted' }],
         async (context) => {
           contexts.push(context);
           if (context.deferredRequest === undefined) {
@@ -139,7 +139,7 @@ describe('CoreEngine deferred execution', () => {
 
       const engine = new CoreEngine(registry, scheduler);
       const context = createExecutionContext(
-        {event: 'pull_request_review', action: 'submitted'},
+        { event: 'pull_request_review', action: 'submitted' },
         {
           configuration: createRepositoryConfiguration({
             'review-switcher': { enabled: true }
@@ -186,7 +186,7 @@ describe('CoreEngine deferred execution', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'deferring-plugin',
-        [{event: 'pull_request', action: 'opened'}],
+        [{ event: 'pull_request', action: 'opened' }],
         async () => {
           executed.push('deferring-plugin');
           return {
@@ -199,7 +199,7 @@ describe('CoreEngine deferred execution', () => {
       ));
       registry.register(createStubPlugin(
         'unrelated-plugin',
-        [{event: 'pull_request', action: 'opened'}],
+        [{ event: 'pull_request', action: 'opened' }],
         async () => {
           executed.push('unrelated-plugin');
           return successfulResult('unrelated work completed');
@@ -208,7 +208,7 @@ describe('CoreEngine deferred execution', () => {
 
       const engine = new CoreEngine(registry, scheduler);
       await engine.execute(
-        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+        createExecutionContext({ event: 'pull_request', action: 'opened' }, {
           configuration: createRepositoryConfiguration({
             'deferring-plugin': { enabled: true },
             'unrelated-plugin': { enabled: true }
@@ -233,7 +233,7 @@ describe('CoreEngine deferred execution', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'bad-deferral',
-        [{event: 'pull_request', action: 'opened'}],
+        [{ event: 'pull_request', action: 'opened' }],
         async () => ({
           actions: [],
           message: 'deferring',
@@ -244,7 +244,7 @@ describe('CoreEngine deferred execution', () => {
 
       const engine = new CoreEngine(registry, scheduler);
       await engine.execute(
-        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+        createExecutionContext({ event: 'pull_request', action: 'opened' }, {
           configuration: createRepositoryConfiguration({
             'bad-deferral': { enabled: true }
           })
@@ -272,7 +272,7 @@ describe('CoreEngine deferred execution', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'queued-plugin',
-        [{event: 'pull_request', action: 'opened'}],
+        [{ event: 'pull_request', action: 'opened' }],
         async () => ({
           actions: [],
           message: 'deferring',
@@ -283,7 +283,7 @@ describe('CoreEngine deferred execution', () => {
 
       const engine = new CoreEngine(registry, new FailingDeferredExecutionScheduler());
       await engine.execute(
-        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+        createExecutionContext({ event: 'pull_request', action: 'opened' }, {
           configuration: createRepositoryConfiguration({
             'queued-plugin': { enabled: true }
           })
@@ -311,7 +311,7 @@ describe('CoreEngine deferred execution', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'review-switcher',
-        [{event: 'pull_request_review', action: 'submitted'}],
+        [{ event: 'pull_request_review', action: 'submitted' }],
         async (context) => {
           if (context.deferredRequest === undefined) {
             return {
@@ -327,7 +327,9 @@ describe('CoreEngine deferred execution', () => {
 
       const engine = new CoreEngine(registry, scheduler);
       await engine.execute(
-        createExecutionContext({event: 'pull_request_review', action: 'submitted'}, {
+        createExecutionContext({
+          event: 'pull_request_review', action: 'submitted'
+        }, {
           configuration: createRepositoryConfiguration({
             'review-switcher': { enabled: true }
           })
@@ -357,7 +359,7 @@ describe('CoreEngine deferred execution', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'multi-defer',
-        [{event: 'pull_request', action: 'opened'}],
+        [{ event: 'pull_request', action: 'opened' }],
         async (context) => {
           if (executed.length === 0) {
             executed.push('first');
@@ -384,7 +386,7 @@ describe('CoreEngine deferred execution', () => {
 
       const engine = new CoreEngine(registry, scheduler);
       await engine.execute(
-        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+        createExecutionContext({ event: 'pull_request', action: 'opened' }, {
           configuration: createRepositoryConfiguration({
             'multi-defer': { enabled: true }
           })
@@ -420,7 +422,7 @@ describe('CoreEngine deferred execution', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'timer-plugin',
-        [{event: 'pull_request', action: 'opened'}],
+        [{ event: 'pull_request', action: 'opened' }],
         async (context) => {
           if (context.deferredRequest === undefined) {
             executed.push('initial');
@@ -438,7 +440,7 @@ describe('CoreEngine deferred execution', () => {
 
       const engine = new CoreEngine(registry);
       await engine.execute(
-        createExecutionContext({event: 'pull_request', action: 'opened'}, {
+        createExecutionContext({ event: 'pull_request', action: 'opened' }, {
           configuration: createRepositoryConfiguration({
             'timer-plugin': { enabled: true }
           })
@@ -458,4 +460,57 @@ describe('CoreEngine deferred execution', () => {
       restore();
     }
   });
+
+  it('invokes the requesting plugin directly without rechecking applicability',
+    async () => {
+      const {restore} = captureLogs();
+      const executed: string[] = [];
+      let canHandleCalls = 0;
+      try {
+        const scheduler = new ManualDeferredExecutionScheduler();
+        const registry = new PluginRegistry();
+        const plugin = createStubPlugin(
+          'deferrer',
+          [{ event: 'pull_request', action: 'opened' }],
+          async (context) => {
+            executed.push('deferrer');
+            if (context.deferredRequest === undefined) {
+              return {
+                actions: [],
+                message: 'deferring',
+                success: true,
+                deferred: new DeferredExecutionRequest(60000)
+              };
+            }
+            return successfulResult('done');
+          }
+        );
+        registry.register({
+          ...plugin,
+          canHandle: (context) => {
+            canHandleCalls++;
+            return plugin.canHandle(context);
+          }
+        });
+
+        const engine = new CoreEngine(registry, scheduler);
+        await engine.execute(
+          createExecutionContext({ event: 'pull_request', action: 'opened' }, {
+            configuration: createRepositoryConfiguration({
+              'deferrer': { enabled: true }
+            })
+          })
+        );
+
+        assert.strictEqual(canHandleCalls, 1);
+        assert.deepStrictEqual(executed, ['deferrer']);
+
+        await scheduler.scheduled[0].run();
+
+        assert.strictEqual(canHandleCalls, 1);
+        assert.deepStrictEqual(executed, ['deferrer', 'deferrer']);
+      } finally {
+        restore();
+      }
+    });
 });

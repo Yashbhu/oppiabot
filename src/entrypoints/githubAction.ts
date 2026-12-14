@@ -195,10 +195,11 @@ export function buildScheduledPayload(
  * which selects and executes the plugins whose `canHandle()` accepts the
  * 'schedule' event and this workflow identifier.
  *
- * Environment, configuration, and engine-level errors reject the promise.
- * A workflow that awaits this entrypoint can surface those errors as a
- * failed step. The engine logs individual plugin failures and continues,
- * so those failures do not reject the promise.
+ * Failures are not converted into a result: an unset OPPIABOT_WORKFLOW_ID, an
+ * environment that does not identify the repository, a configuration that
+ * cannot be loaded, or an engine failure reject the returned promise so that
+ * the GitHub Actions run is marked failed and the failure is visible in the
+ * workflow's summary.
  *
  * @param {ScheduledEntrypointConfig} config - The engine, configuration
  *   loader, GitHub client factory, and scheduled workflow environment for this

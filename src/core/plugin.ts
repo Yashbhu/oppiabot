@@ -56,39 +56,58 @@ export interface PluginResult {
   /** Whether plugin execution completed successfully. */
   success: boolean;
   /**
-   * Requests a follow-up run of this plugin after the specified delay.
-   * A follow-up receives the request in `context.deferredRequest`. Omit this
-   * field when the plugin has finished its work.
+   * Set when the plugin wants to continue this work in a later execution
+   * instead of now, typically because it must wait for repository state to
+   * settle and then re-fetch it. The Core Engine schedules a follow-up run of
+   * the plugin after the requested delay and does not hold the current
+   * execution open. Leave unset for work that completes immediately.
    */
   deferred?: DeferredExecutionRequest;
 }
 
 /**
+ * Represents the registration information provided by a plugin to the Plugin
+ * Registry during application initialization.
+ */
+export interface PluginRegistrationMetadata {
+  /** Unique identifier of the plugin. */
+  name: string;
+  /** Schema definition used to validate plugin-specific configuration. */
+  configSchema: ConfigSchema;
+}
+
+/**
  * Represents an isolated workflow implementation that can be executed by the
- * Core Engine for supported execution triggers, including GitHub events and
- * scheduled executions.
+ * Core Engine for GitHub events and scheduled executions.
  *
  * New Oppiabot workflows are implemented as independent plugins implementing
  * this contract, allowing workflow logic to evolve without modifying the Core
  * Engine. Plugins are explicitly registered with the Plugin Registry during
- * application initialization.
+ * application initialization. Each plugin decides whether it applies to an
+ * execution through `canHandle()`; the Core Engine coordinates selection and
+ * owns execution.
  */
-export interface OppiabotPlugin {
-  /** Unique identifier used to register the plugin. */
-  name: string;
-  /** Schema for the plugin's repository configuration. */
-  configSchema: ConfigSchema;
-
+export interface OppiabotPlugin extends PluginRegistrationMetadata {
   /**
-   * Returns whether the plugin can handle the supplied execution context.
+   * Returns whether this plugin applies to the supplied execution context.
    *
-   * During selection, the caller supplies a validated context and selects
-   * this plugin only if the check returns true. Use the supplied data. The check
-   * must be synchronous, deterministic, and free of side effects. Fetch
-   * external data and perform workflow actions in execute().
+   * This is a cheap applicability check: it must be synchronous, deterministic
+   * for the context, and free of side effects. In particular it must not call
+   * GitHub, read mutable external state, mutate the context, schedule work, or
+   * depend on the current clock. Checks that need external data or current
+   * GitHub state belong in `execute()`.
+   *
+   * The Core Engine calls this exactly once for each enabled, validly
+   * configured plugin, in registration order. A plugin returning `false` is
+   * skipped; a plugin that throws is reported as an applicability failure and
+   * does not stop other plugins from being selected or executed.
+   *
+   * An absent `context.trigger.action` means no action was supplied, not a
+   * wildcard. A plugin that handles all actions of an event should check only
+   * `context.trigger.event`.
    *
    * @param {ExecutionContext} context - The validated execution context.
-   * @returns {boolean} Whether the plugin can handle this execution.
+   * @returns {boolean} Whether the plugin should execute for this context.
    */
   canHandle(context: ExecutionContext): boolean;
 

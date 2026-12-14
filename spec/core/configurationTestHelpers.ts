@@ -20,7 +20,7 @@ import {
   OPPIABOT_CONFIG_PATH,
   OppiabotPlugin,
   PluginRegistry,
-  RepositoryFileReader,
+  RepositoryFileReader
 } from '../../src/core';
 import { ConfigSchema, RepositoryContext } from '../../src/types';
 
@@ -73,8 +73,8 @@ export function createStubPlugin(
 ): OppiabotPlugin {
   return {
     name: name,
-    canHandle: () => true,
     configSchema: configSchema,
+    canHandle: () => true,
     execute: async () => ({ actions: [], message: '', success: true })
   };
 }

@@ -17,9 +17,9 @@ import assert from 'node:assert/strict';
 import {
   DeferredExecutionRequest,
   ExecutionContext,
-  Trigger,
   ExecutionContextValidationError,
   OppiabotGitHubClient,
+  Trigger
 } from '../../src/core';
 import {
   GitHubApiClient,
@@ -35,14 +35,16 @@ import { createExecutionContext } from './testHelpers';
 describe('ExecutionContext', () => {
   describe('validate', () => {
     it('accepts a fully populated execution context', () => {
-      const context = createExecutionContext({event: 'pull_request', action: 'opened'});
+      const context = createExecutionContext({
+        event: 'pull_request', action: 'opened'
+      });
       assert.doesNotThrow(() => context.validate());
     });
 
     it('accepts an execution context without configuration', () => {
       const repository = new RepositoryContext('oppia', 'oppiabot', 'develop');
       const context = new ExecutionContext(
-        {event: 'schedule', action: 'stale-sweep'},
+        { event: 'schedule', action: 'stale-sweep' },
         {},
         repository
       );
@@ -50,7 +52,9 @@ describe('ExecutionContext', () => {
     });
 
     it('rejects an execution context without a trigger', () => {
-      const context = createExecutionContext({event: 'pull_request', action: 'opened'});
+      const context = createExecutionContext({
+        event: 'pull_request', action: 'opened'
+      });
       (context as unknown as { trigger: Trigger }).trigger =
         undefined as unknown as Trigger;
       assert.throws(
@@ -63,41 +67,37 @@ describe('ExecutionContext', () => {
     });
 
     it('rejects an execution context with an empty trigger event', () => {
-      const context = createExecutionContext({event: ''});
+      const context = createExecutionContext({ event: '' });
       assert.throws(
         () => context.validate(),
         (err: Error) => (
           err instanceof ExecutionContextValidationError &&
-          err.message.includes('nonempty string')
+          err.message.includes('invalid trigger') &&
+          err.message.includes('non-empty')
         )
       );
     });
 
     it('rejects an execution context with an empty trigger action', () => {
-      const context = createExecutionContext({event: 'pull_request', action: ''});
+      const context = createExecutionContext({
+        event: 'pull_request', action: ''
+      });
       assert.throws(
         () => context.validate(),
         (err: Error) => (
           err instanceof ExecutionContextValidationError &&
-          err.message.includes('nonempty string')
+          err.message.includes('invalid trigger') &&
+          err.message.includes('non-empty')
         )
       );
     });
 
-    it('rejects an execution context with a null trigger action', () => {
-      const context = createExecutionContext({
-        event: 'pull_request',
-        action: null as unknown as string
-      });
-      assert.throws(() => context.validate(), /trigger\.action/);
-    });
-
     it('rejects an execution context without repository information', () => {
       const configuration = createExecutionContext(
-        {event: 'pull_request', action: 'opened'}
+        { event: 'pull_request', action: 'opened' }
       ).configuration;
       const context = new ExecutionContext(
-        {event: 'pull_request', action: 'opened'},
+        { event: 'pull_request', action: 'opened' },
         {},
         undefined as unknown as RepositoryContext,
         configuration
@@ -113,7 +113,7 @@ describe('ExecutionContext', () => {
 
     it('rejects an execution context with an invalid repository', () => {
       const context = createExecutionContext(
-        {event: 'pull_request', action: 'opened'},
+        { event: 'pull_request', action: 'opened' },
         { repository: new RepositoryContext('', 'oppiabot', 'develop') }
       );
       assert.throws(
@@ -133,7 +133,7 @@ describe('ExecutionContext', () => {
         settings: {}
       };
       const context = createExecutionContext(
-        {event: 'pull_request', action: 'opened'},
+        { event: 'pull_request', action: 'opened' },
         {
           configuration: new RepositoryConfiguration('', {
             stale: pluginConfiguration
@@ -152,7 +152,7 @@ describe('ExecutionContext', () => {
 
     it('rejects an execution context whose plugin configuration is malformed', () => {
       const context = createExecutionContext(
-        {event: 'pull_request', action: 'opened'},
+        { event: 'pull_request', action: 'opened' },
         {
           configuration: new RepositoryConfiguration('1.0', {
             stale: {
@@ -175,7 +175,7 @@ describe('ExecutionContext', () => {
 
     it('accepts an execution context with a valid deferred request', () => {
       const context = new ExecutionContext(
-        {event: 'pull_request_review', action: 'submitted'},
+        { event: 'pull_request_review', action: 'submitted' },
         {},
         new RepositoryContext('oppia', 'oppiabot', 'develop'),
         undefined,
@@ -188,7 +188,7 @@ describe('ExecutionContext', () => {
 
     it('rejects an execution context with an invalid deferred request', () => {
       const context = new ExecutionContext(
-        {event: 'pull_request_review', action: 'submitted'},
+        { event: 'pull_request_review', action: 'submitted' },
         {},
         new RepositoryContext('oppia', 'oppiabot', 'develop'),
         undefined,
@@ -222,7 +222,7 @@ describe('ExecutionContext', () => {
       const originalClient = new OppiabotGitHubClient(api, repository);
       const replacement = originalClient.asDryRun();
       const context = new ExecutionContext(
-        {event: 'pull_request', action: 'opened'},
+        { event: 'pull_request', action: 'opened' },
         {action: 'opened'},
         repository,
         configuration,

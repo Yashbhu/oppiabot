@@ -27,14 +27,30 @@ import {
 } from './deferredExecution';
 
 /**
- * Runs the plugins that accept the supplied `ExecutionContext`.
+ * The Oppiabot Core Engine runs the plugins that apply to one execution.
  *
- * Webhook handlers and scheduled workflows pass an `ExecutionContext` to
- * `execute()`. The engine validates the context, selects and runs plugins,
- * and logs the results.
+ * A webhook handler or a scheduled workflow builds an `ExecutionContext` and
+ * passes it to `execute()`. The engine validates the context, asks the plugin
+ * registry for the plugins enabled by the repository configuration, calls each
+ * one's `canHandle()` once to select the applicable plugins, executes those
+ * plugins in registration order, and reports their results. The engine
+ * coordinates selection and execution; it does not return a result summary to
+ * its caller.
  *
- * Plugins may schedule a follow-up without holding the current run open.
- * A plugin's dry-run client records GitHub mutations and still allows reads.
+ * Webhook and scheduled executions follow the same code path. Their triggers
+ * and payloads reflect the event or scheduled workflow that started each
+ * execution. If a plugin's `canHandle()` throws, the failure is isolated and
+ * reported separately from execution; other plugins are still selected and
+ * run. If a plugin throws while executing, the engine records a failed result
+ * for that plugin and continues with the other applicable plugins. A plugin
+ * that needs to re-evaluate repository state after a delay requests deferral
+ * instead of waiting; the engine schedules the follow-up run and does not hold
+ * the current execution open.
+ *
+ * When the execution context carries a GitHub client, the engine gives each
+ * plugin a client configured from that plugin's `dry_run` configuration.
+ * Dry-Run plugins therefore reach GitHub for reads but record, rather than
+ * perform, their intended mutations.
  */
 export class CoreEngine {
   constructor(
@@ -51,48 +67,63 @@ export class CoreEngine {
   /**
    * Executes the plugins applicable to the current execution.
    *
-   * Checks each enabled plugin's `canHandle()` once in registration order.
-   * Predicate failures are logged separately and skip that plugin. Selected
-   * plugins run in the same order. A thrown error or invalid result is recorded
-   * as a failed execution, and the engine continues with the remaining plugins.
-   * Error stacks are logged when available.
+   * Validation and configuration resolution happen first: an invalid context
+   * or an enabled plugin whose settings fail its schema rejects before any
+   * plugin is selected or run. The enabled plugins are then asked `canHandle()`
+   * exactly once each, in registration order; only those returning `true` are
+   * executed. A plugin returning `false` produces no result.
+   *
+   * Failures are isolated per plugin in both phases. A throwing `canHandle()`
+   * is attributed to the plugin and the applicability phase, reported
+   * separately from execution, and does not prevent other plugins from being
+   * selected or executed. A plugin that throws while executing, or resolves to
+   * a value that is not a `PluginResult`, does not stop the remaining plugins
+   * and does not reject this promise; its failure is reported with
+   * `success: false` and the original error's stack trace is preserved.
    *
    * @param {ExecutionContext} context - Execution context carrying the trigger,
    *   event payload, repository, and repository configuration. Must satisfy
    *   `ExecutionContext.validate()`.
-   * @returns {Promise<void>} Resolves after every applicable plugin has run and
+   * @returns {Promise<void>} Resolves after every selected plugin has run and
    *   the aggregated results have been reported. A plugin that requests
    *   deferral is scheduled for a follow-up run through the scheduler; this
    *   method does not await that run.
    * @throws {ExecutionContextValidationError} if the execution context is
-   *   invalid. No plugin is executed in that case.
+   *   invalid. No plugin is selected or executed in that case.
    * @throws {PluginResolutionError} if an enabled plugin's configuration
-   *   cannot be resolved. No plugin is executed in that case.
+   *   cannot be resolved. No plugin is selected or executed in that case.
    */
   async execute(context: ExecutionContext): Promise<void> {
     context.validate();
 
-    const plugins: OppiabotPlugin[] = [];
-    for (const plugin of this.pluginRegistry.resolvePlugins(context)) {
+    // Configuration is validated before any applicability check is made.
+    const enabledPlugins = this.pluginRegistry.resolvePlugins(context);
+    const applicablePlugins: OppiabotPlugin[] = [];
+    const applicabilityFailures: ApplicabilityFailure[] = [];
+    for (const plugin of enabledPlugins) {
+      let applicable: boolean;
       try {
-        if (plugin.canHandle(context)) {
-          plugins.push(plugin);
-        }
-      } catch (error) {
-        console.log(
-          `[CoreEngine] Plugin '${plugin.name}' failed in canHandle():\n` +
-            describeError(error)
-        );
+        applicable = plugin.canHandle(context);
+      } catch (err) {
+        applicabilityFailures.push({
+          plugin: plugin,
+          reason: describeError(err)
+        });
+        continue;
+      }
+      if (applicable) {
+        applicablePlugins.push(plugin);
       }
     }
+
     const results: PluginResult[] = [];
-    for (const plugin of plugins) {
+    for (const plugin of applicablePlugins) {
       const result = await this.executePlugin(plugin, context);
       results.push(
         await this.scheduleDeferredExecution(plugin, context, result)
       );
     }
-    this.reportResults(plugins, results);
+    this.reportResults(applicablePlugins, results, applicabilityFailures);
   }
 
   /**
@@ -140,18 +171,25 @@ export class CoreEngine {
    * Reports the aggregated results of one execution.
    *
    * The engine reports results by logging them: a one-line summary of how many
-   * plugins ran and how many succeeded, followed by one line per failed plugin.
-   * Each failure line names the plugin, so a failure is always attributable
-   * even when the plugin supplied only its own `message`.
+   * plugins ran and how many succeeded, a count of applicability failures, one
+   * line per applicability failure, and one line per failed execution. An
+   * applicability failure is never counted as a plugin that ran; the two
+   * phases are reported separately so a predicate failure cannot be confused
+   * with a plugin whose `execute()` actually ran. Each failure line names the
+   * plugin, so a failure is always attributable even when the plugin supplied
+   * only its own `message`.
    *
    * @param {readonly OppiabotPlugin[]} plugins - The plugins that were run, in
    *   the same order as `results`.
    * @param {readonly PluginResult[]} results - The result of each plugin, one
    *   per entry of `plugins`.
+   * @param {readonly ApplicabilityFailure[]} [applicabilityFailures] - Plugins
+   *   whose `canHandle()` threw; none of them was executed.
    */
   private reportResults(
     plugins: readonly OppiabotPlugin[],
-    results: readonly PluginResult[]
+    results: readonly PluginResult[],
+    applicabilityFailures: readonly ApplicabilityFailure[] = []
   ): void {
     const succeeded = results.filter((result) => result.success).length;
     const failed = results.length - succeeded;
@@ -159,6 +197,18 @@ export class CoreEngine {
       `[CoreEngine] Executed ${results.length} plugin(s): ` +
         `${succeeded} succeeded, ${failed} failed.`
     );
+    if (applicabilityFailures.length > 0) {
+      console.log(
+        `[CoreEngine] ${applicabilityFailures.length} applicability check(s) ` +
+        'failed; those plugins were not executed.'
+      );
+      for (const failure of applicabilityFailures) {
+        console.log(
+          `[CoreEngine] Applicability check failed for plugin ` +
+          `'${failure.plugin.name}': ${failure.reason}`
+        );
+      }
+    }
     for (let index = 0; index < results.length; index++) {
       const result = results[index];
       if (!result.success) {
@@ -265,8 +315,10 @@ export class CoreEngine {
    * The plugin receives a copy of the original context with the request that
    * produced this run attached (see `ExecutionContext.deferredRequest`), so
    * it can re-fetch the current GitHub state instead of trusting the payload
-   * of the original delivery. A plugin that defers again is scheduled once
-   * more, the same way as in the original run.
+   * of the original delivery. This is a targeted continuation: the requesting
+   * plugin is invoked directly without resolving plugins or calling
+   * `canHandle()` again. A plugin that defers again is scheduled once more, the
+   * same way as in the original run.
    *
    * @param {OppiabotPlugin} plugin - The plugin that requested deferral.
    * @param {ExecutionContext} context - The context of the run that requested
@@ -320,6 +372,19 @@ export class CoreEngine {
 }
 
 /**
+ * A plugin whose applicability check threw during resolution.
+ *
+ * It is reported separately from execution results: this plugin never ran, so
+ * it must not appear in the count of plugins that executed.
+ */
+interface ApplicabilityFailure {
+  /** The plugin whose `canHandle()` threw. */
+  plugin: OppiabotPlugin;
+  /** Description of the thrown value. */
+  reason: string;
+}
+
+/**
  * Returns whether `result` satisfies the PluginResult shape.
  *
  * A plugin's `execute` is typed to return a `PluginResult`, but at runtime it
@@ -344,30 +409,29 @@ function isPluginResult(result: unknown): result is PluginResult {
 /**
  * Describes a thrown value for a failed result message.
  *
- * Prefers an Error's stack, then a JSON or string representation. Uses a
- * fixed description when the thrown value cannot be formatted.
+ * An `Error` is described by its stack trace, or by its string form when it has
+ * no stack. A thrown string is used as-is. Any other value, such as a plain
+ * object, is serialized with `JSON.stringify` so its contents are not lost; if
+ * serialization is impossible or yields nothing, the value's string form is
+ * used instead.
  *
  * @param {unknown} thrown - The value a plugin threw.
  * @returns {string} A description of the thrown value.
  */
 function describeError(thrown: unknown): string {
+  if (thrown instanceof Error) {
+    return thrown.stack ?? String(thrown);
+  }
   if (typeof thrown === 'string') {
     return thrown;
   }
   try {
-    if (thrown instanceof Error) {
-      return thrown.stack ?? String(thrown);
-    }
     const serialized = JSON.stringify(thrown);
     if (serialized !== undefined) {
       return serialized;
     }
   } catch {
-    // Try the string representation if formatting failed.
+    // Not serializable (for example, a circular reference); use String below.
   }
-  try {
-    return String(thrown);
-  } catch {
-    return 'An unprintable value was thrown.';
-  }
+  return String(thrown);
 }

@@ -16,19 +16,12 @@
  * @fileoverview ExecutionContext domain object.
  */
 
+import { Trigger } from './trigger';
 import { OppiabotGitHubClient } from './oppiabot_github_client';
 import { RepositoryContext } from '../types/repository';
 import { RepositoryConfiguration } from
   '../types/repository_configuration';
 import { DeferredExecutionRequest } from './deferredExecution';
-
-/** The event that started a webhook or scheduled execution. */
-export interface Trigger {
-  /** The event name, such as 'pull_request' or 'schedule'. */
-  readonly event: string;
-  /** The event action or scheduled workflow name, if supplied. */
-  readonly action?: string;
-}
 
 /**
  * The raw event data for one execution, as received by the entrypoint.
@@ -46,16 +39,21 @@ export type RuntimeEventPayload = Record<string, unknown>;
 /**
  * The input to a single Oppiabot execution.
  *
- * Webhook and scheduled entrypoints supply the event and repository data.
- * Callers must treat this instance and its referenced objects as read-only.
- * Use `withGitHubClient()` to supply a different client in a copy.
+ * An entrypoint (a webhook handler or a scheduled workflow) constructs one
+ * instance per triggered run and passes it to `CoreEngine.execute()`. The
+ * engine passes that instance to each resolved plugin, or a copy carrying a
+ * plugin-specific GitHub client. All fields are readonly, so their properties
+ * cannot be reassigned through the typed API. The nested objects they
+ * reference are not frozen, so plugins must treat them as read-only and must
+ * not mutate them.
  */
 export class ExecutionContext {
   constructor(
     /**
      * The event that caused this run. The entrypoint builds it from the
      * webhook's event and action names, or from the scheduled workflow's
-     * names. Plugins inspect it in canHandle() to decide whether they apply.
+     * identifier. Its shape is checked by `validate()`, and each enabled
+     * plugin inspects it in `canHandle()` to decide whether to run.
      */
     public readonly trigger: Trigger,
     /**
@@ -79,8 +77,9 @@ export class ExecutionContext {
      * `undefined` when the entrypoint supplied none; a plugin that performs
      * GitHub operations must handle that case.
      *
-     * Plugins use the supplied client so their GitHub operations follow its
-     * configured dry-run mode.
+     * The Core Engine gives each plugin a client whose Dry-Run mode reflects
+     * that plugin's `dry_run` configuration, so a plugin must use this client
+     * rather than constructing its own.
      */
     public readonly githubClient?: OppiabotGitHubClient,
     /**
@@ -151,35 +150,43 @@ export class ExecutionContext {
   /**
    * Checks that this execution context can be executed.
    *
-   * Requires a trigger with a nonempty string event and, if supplied, a
-   * nonempty string action. The repository and any supplied configuration or
-   * deferred request must pass their validate() methods. This method does not
-   * inspect payload, githubClient, or deliveryId.
+   * Requires `trigger` and `repository` to be present. The trigger's structure
+   * is checked here: `event` must be a non-empty string and, when `action` is
+   * supplied, it must be a non-empty string too. An absent action means no
+   * action was supplied, not a wildcard. `RepositoryContext.validate()`
+   * rejects an undefined, null, or empty owner, name, or default branch. When
+   * `configuration` is provided its own `validate()` is called too, and the
+   * same applies to `deferredRequest`. `payload`, `githubClient`, and
+   * `deliveryId` carry no constraints here, so they are not inspected.
    *
    * @throws {ExecutionContextValidationError} if the trigger, repository,
    *   or provided configuration is invalid. The error identifies the
-   *   invalid component and includes its validation error message.
+   *   invalid component and includes the reason it failed.
    *   Returns without throwing if every check passes.
    */
   validate(): void {
+    if (this.trigger === undefined || this.trigger === null) {
+      throw new ExecutionContextValidationError(
+        'The execution context must define a trigger.'
+      );
+    }
     if (
-      this.trigger === undefined ||
-      this.trigger === null ||
-      typeof this.trigger.event !== 'string' ||
+      this.trigger.event === undefined ||
+      this.trigger.event === null ||
       this.trigger.event === ''
     ) {
       throw new ExecutionContextValidationError(
-        'The execution context must define a trigger, and trigger.event ' +
-        'must be a nonempty string.'
+        'The execution context contains an invalid trigger: ' +
+        'trigger.event must be a non-empty string.'
       );
     }
     if (
       this.trigger.action !== undefined &&
-      (typeof this.trigger.action !== 'string' || this.trigger.action === '')
+      (this.trigger.action === null || this.trigger.action === '')
     ) {
       throw new ExecutionContextValidationError(
-        'The execution context trigger.action must be a nonempty string ' +
-        'when provided.'
+        'The execution context contains an invalid trigger: ' +
+        'trigger.action must be a non-empty string when provided.'
       );
     }
     if (this.repository === undefined || this.repository === null) {

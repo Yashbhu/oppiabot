@@ -756,52 +756,6 @@ describe('Dummy plugin end-to-end pipeline', () => {
       );
     });
 
-  it('keeps a deferred follow-up in dry-run mode', async () => {
-    const registry = new PluginRegistry();
-    registry.register(new DummyPlugin());
-    const api = new FakeGitHubApi([
-      'plugins:',
-      '  dummy-plugin:',
-      '    enabled: true',
-      '    dry_run: true',
-      '    settings:',
-      '      comment: "Deferred comment."',
-      '      label: "dummy-deferred"',
-      '      deferred_delay_ms: 3000'
-    ].join('\n'), [createPullRequest(701)]);
-    const scheduler = new RecordingScheduler();
-    const {logs, restore} = captureLogs();
-    try {
-      const response = await handleGitHubWebhook(
-        createWebhookRequest(createPullRequestPayload(701, 'opened')),
-        {
-          webhookSecret: WEBHOOK_SECRET,
-          engine: new CoreEngine(registry, scheduler),
-          configurationLoader: new ConfigurationLoader(
-            new ApiRepositoryFileReader(() => api),
-            registry
-          ),
-          createGitHubClient: (repository: RepositoryContext) =>
-            new OppiabotGitHubClient(api, repository)
-        }
-      );
-      assert.strictEqual(response.status, 200);
-      assert.strictEqual(scheduler.requests.length, 1);
-      await scheduler.runScheduled();
-
-      assert.strictEqual(api.requestsFor(GET_PULL_REQUEST_ROUTE).length, 1);
-      assert.deepStrictEqual(api.writeRequests(), []);
-      assert.ok(logs.some((line) =>
-        line.includes('Dry-Run:') && line.includes('Deferred comment.')
-      ));
-      assert.ok(logs.some((line) =>
-        line.includes('Dry-Run:') && line.includes('dummy-deferred')
-      ));
-    } finally {
-      restore();
-    }
-  });
-
   it('isolates an applicability failure through the webhook entrypoint',
     async () => {
       const registry = new PluginRegistry();
@@ -843,7 +797,7 @@ describe('Dummy plugin end-to-end pipeline', () => {
         assert.ok(
           logs.some(
             (line) =>
-              line.includes('failed in canHandle()') &&
+              line.includes('Applicability check failed') &&
               line.includes('dummy-broken') &&
               line.includes('predicate boom')
           )

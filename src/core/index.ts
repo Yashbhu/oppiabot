@@ -17,7 +17,7 @@
  * Framework.
  */
 
-export type { Trigger } from './execution_context';
+export type { Trigger } from './trigger';
 export { ExecutionContext, ExecutionContextValidationError }
   from './execution_context';
 export {
@@ -25,6 +25,7 @@ export {
   PluginAction,
   PluginConfigurationError,
   PluginExecutionError,
+  PluginRegistrationMetadata,
   PluginResolutionError,
   PluginResult
 } from './plugin';
