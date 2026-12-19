@@ -105,9 +105,9 @@ describe('PluginRegistry', () => {
         { event: 'pull_request', action: 'opened' },
         {
           configuration: createRepositoryConfiguration({
-            'first': { enabled: true },
-            'third': { enabled: true },
-            'second': { enabled: true }
+            first: { enabled: true },
+            third: { enabled: true },
+            second: { enabled: true }
           })
         }
       ));
@@ -134,7 +134,7 @@ describe('PluginRegistry', () => {
         { event: 'pull_request', action: 'opened' },
         {
           configuration: createRepositoryConfiguration({
-            'counted': { enabled: true }
+            counted: { enabled: true }
           })
         }
       ));
@@ -171,7 +171,7 @@ describe('PluginRegistry', () => {
       assert.deepStrictEqual(resolved, []);
     });
 
-    it('does not resolve plugins when the context carries no configuration', () => {
+    it('resolves no plugins without configuration', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin('opened-check', [
         { event: 'pull_request', action: 'opened' },

@@ -54,8 +54,8 @@ class FakeGitHubApiClient implements GitHubApiClient {
   readonly reviewsByPage: Map<number, PullRequestReview[]> = new Map();
 
   async request<TData>(
-    route: string,
-    parameters: Record<string, unknown>
+      route: string,
+      parameters: Record<string, unknown>
   ): Promise<GitHubApiResponse<TData>> {
     this.requests.push({route, parameters});
     if (route === 'GET /repos/{owner}/{repo}/pulls/{pull_number}/files') {
@@ -99,8 +99,8 @@ class FakeGitHubApiClient implements GitHubApiClient {
    * @returns {unknown} The response data for the route.
    */
   private responseFor(
-    route: string,
-    parameters: Record<string, unknown>
+      route: string,
+      parameters: Record<string, unknown>
   ): unknown {
     switch (route) {
       case 'GET /repos/{owner}/{repo}/pulls/{pull_number}':
@@ -213,7 +213,7 @@ function createIssue(number: number): Issue {
 function createClient(): {
   client: OppiabotGitHubClient;
   api: FakeGitHubApiClient;
-} {
+  } {
   const api = new FakeGitHubApiClient();
   const client = new OppiabotGitHubClient(
     api,
@@ -226,12 +226,14 @@ describe('OppiabotGitHubClient', () => {
   describe('getRepository', () => {
     it('returns the repository the client operates on', () => {
       const {client} = createClient();
-      assert.strictEqual(client.getRepository().getFullName(), 'oppia/oppiabot');
+      assert.strictEqual(
+        client.getRepository().getFullName(), 'oppia/oppiabot'
+      );
     });
   });
 
   describe('read operations', () => {
-    it('returns mergeable as false when GitHub reports a conflict', async () => {
+    it('reports conflicts as unmergeable', async () => {
       const {client, api} = createClient();
       api.pullRequestOverrides.mergeable = false;
       const pullRequest = await client.getPullRequest(42);
@@ -300,7 +302,9 @@ describe('OppiabotGitHubClient', () => {
       const {client, api} = createClient();
       api.reviewsByPage.set(1, Array.from(
         {length: 100},
-        (_value, index) => ({state: 'COMMENTED', user: {login: `user-${index}`}})
+        (_value, index) => ({
+          state: 'COMMENTED', user: {login: `user-${index}`}
+        })
       ));
       api.reviewsByPage.set(2, [createReview()]);
       const reviews = await client.listPullRequestReviews(42);
@@ -465,7 +469,7 @@ describe('OppiabotGitHubClient', () => {
       ]);
     });
 
-    it('returns no files when the pull request has no changed files', async () => {
+    it('returns an empty list for PRs without changes', async () => {
       const {client} = createClient();
       const changedFiles = await client.listChangedFiles(42);
       assert.deepStrictEqual(changedFiles, []);

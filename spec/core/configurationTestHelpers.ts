@@ -44,9 +44,9 @@ export function createFileReader(
 ): RepositoryFileReader {
   return {
     readRepositoryFile: async (
-      repository: RepositoryContext,
-      filePath: string,
-      ref: string
+        repository: RepositoryContext,
+        filePath: string,
+        ref: string
     ): Promise<string | undefined> => {
       assert.strictEqual(repository, REPOSITORY);
       if (options.reads !== undefined) {
