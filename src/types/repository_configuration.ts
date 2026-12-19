@@ -108,7 +108,7 @@ export class ConfigSchema {
 }
 
 /**
- * Represents repository-specific configuration for an enabled plugin.
+ * Represents repository-specific configuration for a plugin.
  */
 export interface PluginConfiguration {
   /** Whether the plugin is enabled for the repository. */
@@ -154,7 +154,7 @@ export class RepositoryConfiguration {
    *   configuration does not satisfy the expected plugin configuration schema.
    */
   validate(
-    pluginConfigSchemas: Record<string, ConfigSchema> = Object.create(null)
+      pluginConfigSchemas: Record<string, ConfigSchema> = Object.create(null)
   ): void {
     if (
       this.version === undefined ||
@@ -201,8 +201,8 @@ export class RepositoryConfiguration {
    *   when the name is not registered.
    */
   private getConfigSchema(
-    pluginConfigSchemas: Record<string, ConfigSchema>,
-    pluginName: string
+      pluginConfigSchemas: Record<string, ConfigSchema>,
+      pluginName: string
   ): ConfigSchema | undefined {
     if (
       !Object.prototype.hasOwnProperty.call(pluginConfigSchemas, pluginName)
@@ -222,8 +222,8 @@ export class RepositoryConfiguration {
    *   has the wrong type.
    */
   private validatePluginStructure(
-    pluginName: string,
-    pluginConfiguration: PluginConfiguration
+      pluginName: string,
+      pluginConfiguration: PluginConfiguration
   ): void {
     if (pluginConfiguration === undefined || pluginConfiguration === null) {
       throw new ConfigurationValidationError(
@@ -265,9 +265,9 @@ export class RepositoryConfiguration {
    *   plugin's configuration schema.
    */
   private validatePluginSettings(
-    pluginName: string,
-    pluginConfiguration: PluginConfiguration,
-    configSchema?: ConfigSchema
+      pluginName: string,
+      pluginConfiguration: PluginConfiguration,
+      configSchema?: ConfigSchema
   ): void {
     if (configSchema === undefined) {
       return;
@@ -301,8 +301,8 @@ export class RepositoryConfiguration {
    *   schema.
    */
   getPluginConfiguration(
-    pluginName: string,
-    pluginConfigSchemas: Record<string, ConfigSchema> = Object.create(null)
+      pluginName: string,
+      pluginConfigSchemas: Record<string, ConfigSchema> = Object.create(null)
   ): PluginConfiguration {
     if (
       this.plugins === undefined ||

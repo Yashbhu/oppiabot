@@ -159,7 +159,7 @@ export class ConfigurationLoader {
    * @throws {ConfigurationLoadError} if the file cannot be retrieved.
    */
   private async readConfigurationFile(
-    repository: RepositoryContext
+      repository: RepositoryContext
   ): Promise<string | undefined> {
     let contents: string | undefined;
     try {
@@ -194,7 +194,7 @@ export class ConfigurationLoader {
    *   structure of the Oppiabot configuration schema.
    */
   private toRepositoryConfiguration(
-    contents: string | undefined
+      contents: string | undefined
   ): RepositoryConfiguration {
     if (contents === undefined) {
       return new RepositoryConfiguration(
@@ -238,9 +238,9 @@ export class ConfigurationLoader {
    * @throws {ConfigurationValidationError} if an unsupported field is declared.
    */
   private rejectUnsupportedFields(
-    fields: Record<string, unknown>,
-    supportedFields: string[],
-    subject: string
+      fields: Record<string, unknown>,
+      supportedFields: string[],
+      subject: string
   ): void {
     const unsupportedFields = Object.keys(fields).filter(
       (field) => !supportedFields.includes(field)
@@ -283,7 +283,7 @@ export class ConfigurationLoader {
   /**
    * Validates and returns the declared configuration schema version.
    *
-   * The version is not coerced from another type. An unquoted numeric version is
+   * The version must be a string. An unquoted numeric version is
    * rejected because it cannot be distinguished from an equivalent version
    * written differently, such as 2 and 2.0.
    *
@@ -316,7 +316,7 @@ export class ConfigurationLoader {
    *   plugin names to plugin configuration.
    */
   private toPluginConfigurations(
-    plugins: unknown
+      plugins: unknown
   ): Record<string, PluginConfiguration> {
     if (plugins === undefined) {
       return {};
@@ -359,8 +359,8 @@ export class ConfigurationLoader {
    *   not match the structure of the Oppiabot configuration schema.
    */
   private toPluginConfiguration(
-    pluginName: string,
-    pluginConfiguration: unknown
+      pluginName: string,
+      pluginConfiguration: unknown
   ): PluginConfiguration {
     if (!this.isMapping(pluginConfiguration)) {
       throw new ConfigurationValidationError(
@@ -416,14 +416,14 @@ export class ConfigurationLoader {
    *
    * @param {string} pluginName - Name of the plugin being configured.
    * @param {unknown} settings - The declared settings field.
-   * @returns {Record<string, unknown>} The declared settings, or an empty object
+   * @returns {Record<string, unknown>} The settings, or an empty object
    *   when the field is not declared.
    * @throws {ConfigurationValidationError} if the declared settings are not an
    *   object.
    */
   private toSettings(
-    pluginName: string,
-    settings: unknown
+      pluginName: string,
+      settings: unknown
   ): Record<string, unknown> {
     if (settings === undefined) {
       return {};

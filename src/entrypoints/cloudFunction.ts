@@ -142,9 +142,9 @@ export function verifyGitHubSignature(
   signatureHeader: string | undefined
 ): boolean {
   const match =
-    signatureHeader === undefined
-      ? null
-      : /^sha256=([0-9a-fA-F]{64})$/.exec(signatureHeader);
+    signatureHeader === undefined ?
+      null :
+      /^sha256=([0-9a-fA-F]{64})$/.exec(signatureHeader);
   if (match === null) {
     return false;
   }
@@ -330,8 +330,8 @@ export function createCloudFunctionHandler(
   dependencies: CloudFunctionDependencies
 ): CloudFunctionHandler {
   return async (
-    request: CloudFunctionRequest,
-    response: ServerResponse
+      request: CloudFunctionRequest,
+      response: ServerResponse
   ): Promise<void> => {
     let webhookResponse: WebhookResponse;
     try {

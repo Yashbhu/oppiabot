@@ -81,9 +81,9 @@ export class ApiRepositoryFileReader implements RepositoryFileReader {
    *   path resolves to something other than a file with usable content.
    */
   async readRepositoryFile(
-    repository: RepositoryContext,
-    filePath: string,
-    ref: string
+      repository: RepositoryContext,
+      filePath: string,
+      ref: string
   ): Promise<string | undefined> {
     const api = this.createApiClient(repository);
     let data: RepositoryContents | RepositoryContents[];
@@ -114,7 +114,7 @@ export class ApiRepositoryFileReader implements RepositoryFileReader {
       throw new Error(
         `The file ${filePath} at ref ${ref} in ` +
           `${repository.owner}/${repository.name} was returned without ` +
-          `usable content.`
+          'usable content.'
       );
     }
     const encoding = data.encoding === 'base64' ? 'base64' : 'utf8';
@@ -143,10 +143,10 @@ export class ApiRepositoryFileReader implements RepositoryFileReader {
    *   cannot be listed with the same credentials at the same ref.
    */
   private async verifyContentsReadable(
-    repository: RepositoryContext,
-    ref: string,
-    api: GitHubApiClient,
-    originalError: unknown
+      repository: RepositoryContext,
+      ref: string,
+      api: GitHubApiClient,
+      originalError: unknown
   ): Promise<void> {
     try {
       await api.request('GET /repos/{owner}/{repo}/contents', {
@@ -155,9 +155,9 @@ export class ApiRepositoryFileReader implements RepositoryFileReader {
         ref: ref
       });
     } catch {
-      throw originalError instanceof Error
-        ? originalError
-        : new Error(String(originalError));
+      throw originalError instanceof Error ?
+        originalError :
+        new Error(String(originalError));
     }
   }
 }
@@ -221,8 +221,8 @@ export function createTokenApiClient(githubToken: string): GitHubApiClient {
   const octokit = getOctokit(githubToken);
   return {
     async request<TData>(
-      route: string,
-      parameters: Record<string, unknown>
+        route: string,
+        parameters: Record<string, unknown>
     ): Promise<{ status: number; data: TData }> {
       const request = octokit.request as unknown as (
         route: string,
