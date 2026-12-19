@@ -103,7 +103,7 @@ export class ConfigSchema {
 }
 
 /**
- * Represents repository-specific configuration for an enabled plugin.
+ * Represents repository-specific configuration for a plugin.
  */
 export interface PluginConfiguration {
   /** Whether the plugin is enabled for the repository. */
@@ -138,7 +138,7 @@ export class RepositoryConfiguration {
    *   the requested plugin, or undefined if the plugin is not configured.
    */
   getPluginConfiguration(
-    pluginName: string
+      pluginName: string
   ): PluginConfiguration | undefined {
     if (!Object.prototype.hasOwnProperty.call(this.plugins, pluginName)) {
       return undefined;
