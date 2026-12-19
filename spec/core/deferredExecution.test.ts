@@ -72,7 +72,7 @@ describe('DeferredExecutionRequest', () => {
 });
 
 describe('TimeoutDeferredExecutionScheduler', () => {
-  it('resolves promptly and runs the deferred work after the delay', async () => {
+  it('returns before the deferred work runs', async () => {
     const scheduler = new TimeoutDeferredExecutionScheduler();
     const timeline: string[] = [];
 
@@ -89,7 +89,9 @@ describe('TimeoutDeferredExecutionScheduler', () => {
     const scheduler = new TimeoutDeferredExecutionScheduler();
     await assert.rejects(
       scheduler.schedule(new DeferredExecutionRequest(2_147_483_648),
-        async () => { assert.fail('The deferred work must not run.'); }),
+        async () => {
+          assert.fail('The deferred work must not run.');
+        }),
       DeferredExecutionValidationError
     );
   });

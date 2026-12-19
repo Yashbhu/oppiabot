@@ -50,8 +50,8 @@ class ManualDeferredExecutionScheduler implements DeferredExecutionScheduler {
   public readonly scheduled: ScheduledRun[] = [];
 
   async schedule(
-    request: DeferredExecutionRequest,
-    run: () => Promise<void>
+      request: DeferredExecutionRequest,
+      run: () => Promise<void>
   ): Promise<void> {
     this.scheduled.push({ request, run });
   }
@@ -59,7 +59,7 @@ class ManualDeferredExecutionScheduler implements DeferredExecutionScheduler {
 
 /** A scheduler that refuses every follow-up execution. */
 class FailingDeferredExecutionScheduler
-  implements DeferredExecutionScheduler {
+implements DeferredExecutionScheduler {
   async schedule(): Promise<void> {
     throw new Error('queue unavailable');
   }
@@ -114,7 +114,7 @@ describe('CoreEngine deferred execution', () => {
     }
   });
 
-  it('schedules a follow-up run for a deferring plugin and attaches the request', async () => {
+  it('attaches the deferral request to the follow-up', async () => {
     const { logs, restore } = captureLogs();
     const contexts: ExecutionContext[] = [];
     try {
@@ -167,7 +167,7 @@ describe('CoreEngine deferred execution', () => {
       assert.strictEqual(contexts[1].repository, context.repository);
       assert.ok(logs.some(
         (line) =>
-          line.includes("Running the deferred execution of plugin " +
+          line.includes('Running the deferred execution of plugin ' +
             "'review-switcher'")
       ));
       assert.ok(logs.some(
@@ -216,7 +216,9 @@ describe('CoreEngine deferred execution', () => {
         })
       );
 
-      assert.deepStrictEqual(executed, ['deferring-plugin', 'unrelated-plugin']);
+      assert.deepStrictEqual(
+        executed, ['deferring-plugin', 'unrelated-plugin']
+      );
       assert.strictEqual(scheduler.scheduled.length, 1);
       assert.ok(logs.some(
         (line) => line.includes('2 plugin(s): 2 succeeded, 0 failed')
@@ -226,7 +228,7 @@ describe('CoreEngine deferred execution', () => {
     }
   });
 
-  it('reports an invalid deferral request as an isolated plugin failure', async () => {
+  it('isolates invalid deferral requests', async () => {
     const { logs, restore } = captureLogs();
     try {
       const scheduler = new ManualDeferredExecutionScheduler();
@@ -281,7 +283,9 @@ describe('CoreEngine deferred execution', () => {
         })
       ));
 
-      const engine = new CoreEngine(registry, new FailingDeferredExecutionScheduler());
+      const engine = new CoreEngine(
+        registry, new FailingDeferredExecutionScheduler()
+      );
       await engine.execute(
         createExecutionContext({event: 'pull_request', action: 'opened'}, {
           configuration: createRepositoryConfiguration({
@@ -327,7 +331,9 @@ describe('CoreEngine deferred execution', () => {
 
       const engine = new CoreEngine(registry, scheduler);
       await engine.execute(
-        createExecutionContext({event: 'pull_request_review', action: 'submitted'}, {
+        createExecutionContext({
+          event: 'pull_request_review', action: 'submitted'
+        }, {
           configuration: createRepositoryConfiguration({
             'review-switcher': { enabled: true }
           })
@@ -349,7 +355,7 @@ describe('CoreEngine deferred execution', () => {
     }
   });
 
-  it('schedules a further follow-up when a deferred run defers again', async () => {
+  it('supports repeated deferrals', async () => {
     const { logs, restore } = captureLogs();
     const executed: string[] = [];
     try {
