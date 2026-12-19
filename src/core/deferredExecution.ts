@@ -108,7 +108,7 @@ export interface DeferredExecutionScheduler {
  * reject.
  */
 export class TimeoutDeferredExecutionScheduler
-  implements DeferredExecutionScheduler {
+implements DeferredExecutionScheduler {
   /**
    * Starts a timer that runs `run` after `request.delayMs` milliseconds.
    *
@@ -120,8 +120,8 @@ export class TimeoutDeferredExecutionScheduler
    *   Node.js timer limit of 2,147,483,647 milliseconds.
    */
   async schedule(
-    request: DeferredExecutionRequest,
-    run: () => Promise<void>
+      request: DeferredExecutionRequest,
+      run: () => Promise<void>
   ): Promise<void> {
     if (request.delayMs > 2_147_483_647) {
       throw new DeferredExecutionValidationError(

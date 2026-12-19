@@ -843,18 +843,18 @@ describe('Dummy plugin end-to-end pipeline', () => {
         assert.ok(
           logs.some(
             (line) =>
-              line.includes('failed in canHandle()') &&
+              line.includes('canHandle() threw') &&
               line.includes('dummy-broken') &&
               line.includes('predicate boom')
           )
         );
         assert.ok(
           logs.some(
-            (line) => line.includes('1 plugin(s): 1 succeeded, 0 failed')
+            (line) => line.includes('2 plugin(s): 1 succeeded, 1 failed')
           )
         );
         assert.ok(
-          !logs.some((line) => line.includes("Plugin 'dummy-broken' failed:"))
+          logs.some((line) => line.includes("Plugin 'dummy-broken' failed:"))
         );
       } finally {
         restore();

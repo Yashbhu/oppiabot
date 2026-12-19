@@ -382,7 +382,7 @@ export class OppiabotGitHubClient {
    * @throws {OppiabotGitHubClientError} if the pull request cannot be read.
    */
   async getPullRequest(
-    pullRequestNumber: number
+      pullRequestNumber: number
   ): Promise<PullRequestDetails> {
     return this.request<PullRequestDetails>(ROUTES.getPullRequest, {
       pull_number: pullRequestNumber
@@ -403,7 +403,7 @@ export class OppiabotGitHubClient {
    * @throws {OppiabotGitHubClientError} if the pull requests cannot be read.
    */
   async listPullRequests(
-    state: ResourceState = 'open'
+      state: ResourceState = 'open'
   ): Promise<PullRequest[]> {
     return this.listAllPages<PullRequest>(ROUTES.listPullRequests, {state});
   }
@@ -420,7 +420,7 @@ export class OppiabotGitHubClient {
    * @throws {OppiabotGitHubClientError} if the reviews cannot be read.
    */
   async listPullRequestReviews(
-    pullRequestNumber: number
+      pullRequestNumber: number
   ): Promise<PullRequestReview[]> {
     return this.listAllPages<PullRequestReview>(
       ROUTES.listPullRequestReviews,
@@ -561,8 +561,8 @@ export class OppiabotGitHubClient {
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   async addAssignees(
-    issueNumber: number,
-    assignees: string[]
+      issueNumber: number,
+      assignees: string[]
   ): Promise<number> {
     return this.mutate(ROUTES.addAssignees, {
       issue_number: issueNumber,
@@ -579,8 +579,8 @@ export class OppiabotGitHubClient {
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   async removeAssignees(
-    issueNumber: number,
-    assignees: string[]
+      issueNumber: number,
+      assignees: string[]
   ): Promise<number> {
     return this.mutate(ROUTES.removeAssignees, {
       issue_number: issueNumber,
@@ -611,8 +611,8 @@ export class OppiabotGitHubClient {
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   private async request<TData>(
-    route: string,
-    parameters: Record<string, unknown> = {}
+      route: string,
+      parameters: Record<string, unknown> = {}
   ): Promise<TData> {
     const response = await this.send<TData>(route, parameters);
     return response.data;
@@ -632,8 +632,8 @@ export class OppiabotGitHubClient {
    * @throws {OppiabotGitHubClientError} if the request fails.
    */
   private async mutate(
-    route: string,
-    parameters: Record<string, unknown> = {}
+      route: string,
+      parameters: Record<string, unknown> = {}
   ): Promise<number> {
     if (this.dryRun) {
       this.recordMutation(route, parameters);
@@ -650,8 +650,8 @@ export class OppiabotGitHubClient {
    * @param {Object} parameters - Route parameters and request body.
    */
   private recordMutation(
-    route: string,
-    parameters: Record<string, unknown>
+      route: string,
+      parameters: Record<string, unknown>
   ): void {
     const scopedParameters = this.copyParameters(
       this.scopedParameters(parameters)
@@ -673,7 +673,7 @@ export class OppiabotGitHubClient {
    * @returns {Object} A deep copy of the parameters.
    */
   private copyParameters(
-    parameters: Record<string, unknown>
+      parameters: Record<string, unknown>
   ): Record<string, unknown> {
     const copy: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(parameters)) {
@@ -709,7 +709,7 @@ export class OppiabotGitHubClient {
    * @returns {Object} The parameters with `owner` and `repo` added.
    */
   private scopedParameters(
-    parameters: Record<string, unknown>
+      parameters: Record<string, unknown>
   ): Record<string, unknown> {
     return {
       owner: this.repository.owner,
@@ -731,8 +731,8 @@ export class OppiabotGitHubClient {
    * @throws {OppiabotGitHubClientError} if any page cannot be read.
    */
   private async listAllPages<TData>(
-    route: string,
-    parameters: Record<string, unknown>
+      route: string,
+      parameters: Record<string, unknown>
   ): Promise<TData[]> {
     const results: TData[] = [];
     let page = 1;
@@ -761,8 +761,8 @@ export class OppiabotGitHubClient {
    *   error raised by the GitHub API client.
    */
   private async send<TData>(
-    route: string,
-    parameters: Record<string, unknown>
+      route: string,
+      parameters: Record<string, unknown>
   ): Promise<GitHubApiResponse<TData>> {
     try {
       return await this.api.request<TData>(
@@ -786,7 +786,7 @@ export class OppiabotGitHubClient {
  */
 export class OppiabotGitHubClientError extends Error {
   constructor(
-    message: string,
+      message: string,
     /** The underlying error thrown by the GitHub API client. */
     public readonly cause?: unknown
   ) {

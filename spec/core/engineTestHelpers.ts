@@ -37,8 +37,8 @@ export class FakeGitHubApiClient implements GitHubApiClient {
   }> = [];
 
   async request<TData>(
-    route: string,
-    parameters: Record<string, unknown>
+      route: string,
+      parameters: Record<string, unknown>
   ): Promise<GitHubApiResponse<TData>> {
     this.requests.push({route, parameters});
     return {status: 200, data: {} as TData};
@@ -64,7 +64,7 @@ export function createGitHubClient(
 }
 
 /**
- * Captures console.log output for the duration of one test.
+ * Captures summaries and errors for the duration of one test.
  *
  * The engine reports execution results through the log rather than a return
  * value, so tests read that output.
@@ -73,14 +73,17 @@ export function createGitHubClient(
  */
 export function captureLogs(): {logs: string[]; restore: () => void} {
   const logs: string[] = [];
+  const originalError = console.error;
   const original = console.log;
   console.log = (...args: unknown[]) => {
     logs.push(args.map((arg) => String(arg)).join(' '));
   };
+  console.error = console.log;
   return {
     logs: logs,
     restore: () => {
       console.log = original;
+      console.error = originalError;
     },
   };
 }

@@ -242,7 +242,7 @@ export class DummyPlugin implements OppiabotPlugin {
    *   request.
    */
   private async readPullRequests(
-    context: ExecutionContext
+      context: ExecutionContext
   ): Promise<PullRequest[]> {
     const githubClient = context.githubClient!;
     if (context.trigger.event === 'schedule') {
@@ -250,9 +250,9 @@ export class DummyPlugin implements OppiabotPlugin {
     }
     const pullRequest = context.payload.pull_request;
     const number =
-      typeof pullRequest === 'object' && pullRequest !== null
-        ? (pullRequest as {number?: unknown}).number
-        : undefined;
+      typeof pullRequest === 'object' && pullRequest !== null ?
+        (pullRequest as {number?: unknown}).number :
+        undefined;
     if (typeof number !== 'number') {
       throw new PluginExecutionError(
         `Dummy plugin '${this.name}' needs a pull request number in the ` +

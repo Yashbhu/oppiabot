@@ -125,13 +125,13 @@ describe('RepositoryContext', () => {
 });
 describe('RepositoryConfiguration', () => {
   const createConfiguration = (
-    version: string,
-    plugins: Record<string, PluginConfiguration>
+      version: string,
+      plugins: Record<string, PluginConfiguration>
   ): RepositoryConfiguration => new RepositoryConfiguration(version, plugins);
 
   const createPluginConfiguration = (
-    enabled: boolean,
-    settings: Record<string, unknown> = {}
+      enabled: boolean,
+      settings: Record<string, unknown> = {}
   ): PluginConfiguration => ({
     enabled: enabled,
     dry_run: false,
@@ -178,7 +178,7 @@ describe('RepositoryConfiguration', () => {
       }
     );
 
-    it('does not resolve an inherited Object property as a plugin schema', () => {
+    it('ignores inherited properties when looking up schemas', () => {
       const pluginConfiguration = createPluginConfiguration(true, {
         stale_days: 'thirty'
       });
@@ -192,7 +192,7 @@ describe('RepositoryConfiguration', () => {
       );
     });
 
-    it('rejects a plugin whose configuration violates the plugin schema', () => {
+    it('rejects settings that violate the plugin schema', () => {
       const configSchema = new ConfigSchema(
         {stale_days: {type: 'number'}},
         ['stale_days']
@@ -245,7 +245,7 @@ describe('RepositoryConfiguration', () => {
       createConfiguration('1.0', {}).validate();
     });
 
-    it('does not resolve an inherited Object property as a plugin schema', () => {
+    it('ignores inherited properties when looking up schemas', () => {
       createConfiguration('1.0', {
         constructor: createPluginConfiguration(true, {stale_days: 'thirty'})
       }).validate();

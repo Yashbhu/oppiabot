@@ -30,7 +30,7 @@ import {
 
 describe('ConfigurationLoader', () => {
   describe('plugin configuration validation', () => {
-    it('validates enabled plugin settings against the plugin schema', async () => {
+    it('checks enabled plugins against their schemas', async () => {
       const loader = createLoader(
         'plugins:\n  stale:\n    enabled: true\n    settings:\n' +
         '      stale_days: thirty',
@@ -69,7 +69,7 @@ describe('ConfigurationLoader', () => {
       );
     });
 
-    it('does not apply the plugin schema to an unregistered plugin', async () => {
+    it('skips schema checks for unregistered plugins', async () => {
       const loader = createLoader(
         'plugins:\n  stale:\n    enabled: true\n    settings:\n' +
         '      stale_days: thirty'
@@ -122,7 +122,7 @@ describe('ConfigurationLoader', () => {
         });
       });
 
-    it('validates the shape of an unregistered plugin configuration', async () => {
+    it('checks the shape of unregistered plugin settings', async () => {
       await assert.rejects(
         () => createLoader(
           'plugins:\n  not-yet-registered:\n    enabled: "yes"'
@@ -133,14 +133,14 @@ describe('ConfigurationLoader', () => {
 
     it('rejects an unsupported field in an unregistered plugin ' +
       'configuration', async () => {
-        await assert.rejects(
-          () => createLoader(
-            'plugins:\n  not-yet-registered:\n    enabled: true\n' +
+      await assert.rejects(
+        () => createLoader(
+          'plugins:\n  not-yet-registered:\n    enabled: true\n' +
             '    days-before-stale: 7'
-          ).load(REPOSITORY),
-          /Unsupported fields: days-before-stale\./
-        );
-      });
+        ).load(REPOSITORY),
+        /Unsupported fields: days-before-stale\./
+      );
+    });
 
     it('validates each plugin against its own schema', async () => {
       const loader = createLoader([
@@ -168,7 +168,7 @@ describe('ConfigurationLoader', () => {
       }).settings, { fail_action: 'close' });
     });
 
-    it('rejects a plugin setting that is not in the allowed values', async () => {
+    it('rejects settings outside the allowed values', async () => {
       const loader = createLoader(
         'plugins:\n  cla:\n    enabled: true\n    settings:\n' +
         '      fail_action: block',
@@ -203,7 +203,7 @@ describe('ConfigurationLoader', () => {
       });
     });
 
-    it('raises a validation error when a plugin is not configured', async () => {
+    it('rejects missing plugin configuration', async () => {
       const configuration = await createLoader(
         'plugins:\n  cla:\n    enabled: true'
       ).load(REPOSITORY);

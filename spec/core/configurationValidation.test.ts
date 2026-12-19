@@ -188,7 +188,9 @@ describe('ConfigurationLoader', () => {
           'plugins:\n  stale:\n    enabled: true'
         ).load(REPOSITORY);
 
-        assert.strictEqual(configuration.version, DEFAULT_CONFIGURATION_VERSION);
+        assert.strictEqual(
+          configuration.version, DEFAULT_CONFIGURATION_VERSION
+        );
         assert.deepStrictEqual(configuration.getPluginConfiguration('stale'), {
           enabled: true,
           dry_run: false,
@@ -202,7 +204,9 @@ describe('ConfigurationLoader', () => {
           REPOSITORY
         );
 
-        assert.strictEqual(configuration.version, DEFAULT_CONFIGURATION_VERSION);
+        assert.strictEqual(
+          configuration.version, DEFAULT_CONFIGURATION_VERSION
+        );
         assert.deepStrictEqual(Object.assign({}, configuration.plugins), {});
       });
   });

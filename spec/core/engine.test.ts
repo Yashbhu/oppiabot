@@ -118,7 +118,7 @@ describe('CoreEngine', () => {
     }
   });
 
-  it('isolates plugin failures and continues executing other plugins', async () => {
+  it('continues after a plugin fails', async () => {
     const { logs, restore } = captureLogs();
     const executed: string[] = [];
     try {
@@ -306,7 +306,7 @@ describe('CoreEngine', () => {
     }
   });
 
-  it('treats a value that is not a PluginResult as a failed result', async () => {
+  it('treats invalid plugin results as failures', async () => {
     const { logs, restore } = captureLogs();
     try {
       const registry = new PluginRegistry();
@@ -364,7 +364,7 @@ describe('CoreEngine', () => {
     assert.deepStrictEqual(executed, []);
   });
 
-  it('names the plugin when reporting a failure it reported itself', async () => {
+  it('names plugins that report their own failures', async () => {
     const { logs, restore } = captureLogs();
     try {
       const registry = new PluginRegistry();
@@ -435,20 +435,25 @@ describe('CoreEngine', () => {
       const thrown = Object.create(null);
       thrown.self = thrown;
       const registry = new PluginRegistry();
-      registry.register(createPredicatePlugin('broken', () => true, async () => {
-        throw thrown;
-      }));
+      registry.register(
+        createPredicatePlugin('broken', () => true, async () => {
+          throw thrown;
+        }));
       registry.register(createPredicatePlugin('healthy', () => true, async () =>
         successfulResult('healthy')
       ));
 
       await new CoreEngine(registry).execute(
         createExecutionContext({event: 'push'}, {
-          configuration: createRepositoryConfiguration({broken: {}, healthy: {}})
+          configuration: createRepositoryConfiguration({
+            broken: {}, healthy: {}
+          })
         })
       );
 
-      assert.ok(logs.some((line) => line.includes('An unprintable value was thrown.')));
+      assert.ok(
+        logs.some((line) => line.includes('An unprintable value was thrown.'))
+      );
       assert.ok(logs.some((line) =>
         line.includes('2 plugin(s): 1 succeeded, 1 failed.')
       ));
@@ -457,7 +462,7 @@ describe('CoreEngine', () => {
     }
   });
 
-  it('checks applicability once in order and isolates predicate failures', async () => {
+  it('checks each plugin once and counts predicate failures', async () => {
     const {logs, restore} = captureLogs();
     const calls: string[] = [];
     try {
@@ -469,13 +474,14 @@ describe('CoreEngine', () => {
         calls.push('run broken');
         return successfulResult('broken');
       }));
-      registry.register(createPredicatePlugin('healthy', ({trigger, payload}) => {
-        calls.push('check healthy');
-        return trigger.event === 'push' && payload.forced === true;
-      }, async () => {
-        calls.push('run healthy');
-        return successfulResult('healthy');
-      }));
+      registry.register(
+        createPredicatePlugin('healthy', ({trigger, payload}) => {
+          calls.push('check healthy');
+          return trigger.event === 'push' && payload.forced === true;
+        }, async () => {
+          calls.push('run healthy');
+          return successfulResult('healthy');
+        }));
 
       await new CoreEngine(registry).execute(
         createExecutionContext({event: 'push'}, {
@@ -491,11 +497,11 @@ describe('CoreEngine', () => {
         'check broken', 'check healthy', 'run healthy',
       ]);
       assert.ok(logs.some((line) =>
-        line.includes("'broken' failed in canHandle()") &&
+        line.includes("'broken' failed: canHandle() threw") &&
         line.includes('predicate failed')
       ));
       assert.ok(logs.some((line) =>
-        line.includes('Executed 1 plugin(s): 1 succeeded, 0 failed.')
+        line.includes('Results for 2 plugin(s): 1 succeeded, 1 failed.')
       ));
     } finally {
       restore();

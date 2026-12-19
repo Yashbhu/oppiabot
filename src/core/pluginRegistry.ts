@@ -62,7 +62,7 @@ export class PluginRegistry {
    *   The registered name and schema, or undefined if the name is unknown.
    */
   getRegistration(
-    name: string
+      name: string
   ): Pick<OppiabotPlugin, 'name' | 'configSchema'> | undefined {
     const plugin = this.pluginsByName.get(name);
     if (plugin === undefined) {
@@ -129,8 +129,8 @@ export class PluginRegistry {
    *   do not satisfy the schema the plugin registered.
    */
   private isEnabled(
-    plugin: OppiabotPlugin,
-    context: ExecutionContext
+      plugin: OppiabotPlugin,
+      context: ExecutionContext
   ): boolean {
     const configuration = context.configuration;
     if (configuration === undefined || configuration === null) {
@@ -170,10 +170,10 @@ export class PluginRegistry {
    * Converts a plugin into its registration metadata representation.
    *
    * @param {OppiabotPlugin} plugin - The plugin to convert.
-   * @returns {Pick<OppiabotPlugin, 'name' | 'configSchema'>} The plugin registration metadata.
+   * @returns {Pick<OppiabotPlugin, 'name' | 'configSchema'>} The plugin data.
    */
   private toRegistrationMetadata(
-    plugin: OppiabotPlugin
+      plugin: OppiabotPlugin
   ): Pick<OppiabotPlugin, 'name' | 'configSchema'> {
     return {
       name: plugin.name,

@@ -90,7 +90,7 @@ describe('ConfigurationLoader', () => {
       assert.deepStrictEqual(Object.assign({}, configuration.plugins), {});
     });
 
-    it('applies the default version when the configuration omits it', async () => {
+    it('uses the default for an omitted version', async () => {
       const configuration = await createLoader('plugins: {}').load(
         REPOSITORY
       );
@@ -112,7 +112,7 @@ describe('ConfigurationLoader', () => {
       );
     });
 
-    it('defaults dry_run to false and settings to an empty object', async () => {
+    it('defaults to live mode and empty settings', async () => {
       const configuration = await createLoader(
         'plugins:\n  stale:\n    enabled: true'
       ).load(REPOSITORY);
@@ -208,7 +208,7 @@ describe('ConfigurationLoader', () => {
   });
 
   describe('load failures', () => {
-    it('raises a load error when the configuration file cannot be read', async () => {
+    it('reports unreadable configuration files', async () => {
       const loader = createLoader('version: "1.0"\n', [], {
         readError: new Error('Not Found')
       });
