@@ -24,7 +24,10 @@ import { RepositoryConfiguration } from
 export interface Trigger {
   /** The event name, such as 'pull_request' or 'schedule'. */
   readonly event: string;
-  /** The event action or scheduled workflow name, if supplied. */
+  /**
+   * The action, such as 'opened' for a pull request, or the workflow name,
+   * such as 'stale-sweep' for a scheduled run. Omit it if neither applies.
+   */
   readonly action?: string;
 }
 

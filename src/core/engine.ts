@@ -22,19 +22,9 @@ import { PluginResult } from './plugin';
 import { PluginRegistry } from './pluginRegistry';
 
 /**
- * The Oppiabot Core Engine runs plugins applicable to the supplied
- * ExecutionContext.
- *
- * A webhook handler or a scheduled workflow builds an `ExecutionContext` and
- * passes it to `execute()`. The engine validates the context, asks each
- * registered plugin whether it can handle the context, executes the applicable
- * plugins, and reports their results. The engine coordinates
- * execution; it does not return a result summary to its caller.
- *
- * Webhook and scheduled executions follow the same code path. Their triggers
- * and payloads reflect the event or scheduled workflow that started each
- * execution. If a plugin throws during selection or execution, the engine
- * reports the failure and continues with the other plugins.
+ * The Core Engine validates the input for a run, asks each registered plugin
+ * whether it applies, and runs the selected plugins in registration order.
+ * A failure in one plugin leaves the others free to run.
  */
 export class CoreEngine {
   constructor(
@@ -44,14 +34,14 @@ export class CoreEngine {
   /**
    * Executes the plugins applicable to the current execution.
    *
-   * Calls each registered plugin's canHandle() once in registration order before
-   * executing selected plugins in that same order. Reports one result per
-   * executed plugin and reports applicability failures separately.
+   * Calls canHandle() once per plugin in registration order before
+   * running selected plugins in the same order. Reports one result for each
+   * selected plugin and each plugin whose canHandle() threw.
    *
    * Failures are isolated per plugin: a plugin that throws does not stop the
-   * remaining plugins from running, and does not reject this promise. An
-   * execution error produces a result with `success: false`. Both kinds of
-   * failure preserve the original stack trace when available.
+   * remaining plugins from running, and does not reject this promise. A
+   * failure in canHandle() or execute() produces a result with `success: false`
+   * and the original stack trace when available.
    *
    * @param {ExecutionContext} context - Execution context carrying the trigger,
    *   event payload, repository, and repository configuration. Must satisfy
@@ -64,6 +54,7 @@ export class CoreEngine {
   async execute(context: ExecutionContext): Promise<void> {
     context.validate();
 
+    const results: PluginResult[] = [];
     const plugins: OppiabotPlugin[] = [];
     for (const plugin of this.pluginRegistry.getAllPlugins()) {
       try {
@@ -71,13 +62,14 @@ export class CoreEngine {
           plugins.push(plugin);
         }
       } catch (err) {
-        console.log(
-          `[CoreEngine] Plugin '${plugin.name}' failed in canHandle():\n` +
-            describeError(err)
-        );
+        results.push({
+          actions: [],
+          success: false,
+          message: `Plugin '${plugin.name}' failed in canHandle():\n` +
+            describeError(err),
+        });
       }
     }
-    const results: PluginResult[] = [];
     for (const plugin of plugins) {
       results.push(await this.executePlugin(plugin, context));
     }
@@ -87,22 +79,22 @@ export class CoreEngine {
   /**
    * Reports the aggregated results of one execution.
    *
-   * The engine owns execution reporting. It logs how many plugins ran and how
-   * many succeeded, followed by the failure detail for each plugin that failed.
+   * Logs the total number of successful and failed results, then writes each
+   * failure to the error log.
    *
    * @param {readonly PluginResult[]} results - The results collected for the
-   *   execution, one per resolved plugin.
+   *   execution, including failures during plugin selection.
    */
   private reportResults(results: readonly PluginResult[]): void {
     const succeeded = results.filter((result) => result.success).length;
     const failed = results.length - succeeded;
     console.log(
-      `[CoreEngine] Executed ${results.length} plugin(s): ` +
+      `[CoreEngine] Results for ${results.length} plugin(s): ` +
         `${succeeded} succeeded, ${failed} failed.`
     );
     for (const result of results) {
       if (!result.success) {
-        console.log(`[CoreEngine] ${result.message}`);
+        console.error(`[CoreEngine] ${result.message}`);
       }
     }
   }
@@ -116,15 +108,15 @@ export class CoreEngine {
    * still be traced back to where it was thrown.
    *
    * @param {OppiabotPlugin} plugin - The plugin to execute.
-   * @param {ExecutionContext} context - The execution context passed unchanged
-   *   to the plugin.
+   * @param {ExecutionContext} context - The event, payload and repository for
+   *   this run, plus any configuration and webhook delivery ID.
    * @returns {Promise<PluginResult>} The plugin's own result on success, or a
    *   result with `success: false`, an empty `actions` array, and the failure
    *   details in `message` if the plugin throws. Never rejects.
    */
   private async executePlugin(
-    plugin: OppiabotPlugin,
-    context: ExecutionContext
+      plugin: OppiabotPlugin,
+      context: ExecutionContext
   ): Promise<PluginResult> {
     try {
       return await plugin.execute(context);
@@ -147,7 +139,7 @@ export class CoreEngine {
  * @returns {string} The error detail for reporting.
  */
 function describeError(error: unknown): string {
-  return error instanceof Error && error.stack !== undefined
-    ? error.stack
-    : String(error);
+  return error instanceof Error && error.stack !== undefined ?
+    error.stack :
+    String(error);
 }

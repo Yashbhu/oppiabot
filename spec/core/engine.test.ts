@@ -25,23 +25,30 @@ import { ConfigSchema } from '../../src/types';
 import { createExecutionContext } from './testHelpers';
 
 /**
- * Captures console.log output for the duration of one test.
+ * Captures summary and error output for the duration of one test.
  *
  * The engine reports execution results through the log rather than a return
  * value, so tests read that output.
  *
- * @returns {object} The captured `logs` array and a `restore` callback.
+ * @returns {object} The logs, errors, and a callback to restore the console.
  */
-function captureLogs(): {logs: string[]; restore: () => void} {
+function captureLogs() {
   const logs: string[] = [];
+  const errors: string[] = [];
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => {
+    errors.push(args.map(String).join(' '));
+  };
   const original = console.log;
   console.log = (...args: unknown[]) => {
     logs.push(args.map((arg) => String(arg)).join(' '));
   };
   return {
-    logs: logs,
+    logs,
+    errors,
     restore: () => {
       console.log = original;
+      console.error = originalError;
     },
   };
 }
@@ -85,7 +92,8 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'plugin-a',
-        ({trigger}) => trigger.event === 'pull_request' && trigger.action === 'opened',
+        ({trigger}) =>
+          trigger.event === 'pull_request' && trigger.action === 'opened',
         async () => {
           executed.push('plugin-a');
           return successfulResult('a');
@@ -93,7 +101,8 @@ describe('CoreEngine', () => {
       ));
       registry.register(createStubPlugin(
         'plugin-b',
-        ({trigger}) => trigger.event === 'pull_request' && trigger.action === 'opened',
+        ({trigger}) =>
+          trigger.event === 'pull_request' && trigger.action === 'opened',
         async () => {
           executed.push('plugin-b');
           return successfulResult('b');
@@ -121,7 +130,8 @@ describe('CoreEngine', () => {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'stale-sweeper',
-        ({trigger}) => trigger.event === 'schedule' && trigger.action === 'stale-sweep',
+        ({trigger}) =>
+          trigger.event === 'schedule' && trigger.action === 'stale-sweep',
         async () => {
           executed.push('stale-sweeper');
           return successfulResult('stale');
@@ -142,14 +152,15 @@ describe('CoreEngine', () => {
     }
   });
 
-  it('isolates plugin failures and continues executing other plugins', async () => {
-    const { logs, restore } = captureLogs();
+  it('continues after a plugin fails', async () => {
+    const { logs, errors, restore } = captureLogs();
     const executed: string[] = [];
     try {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'failing-plugin',
-        ({trigger}) => trigger.event === 'pull_request' && trigger.action === 'opened',
+        ({trigger}) =>
+          trigger.event === 'pull_request' && trigger.action === 'opened',
         async () => {
           executed.push('failing-plugin');
           throw new Error('boom');
@@ -157,7 +168,8 @@ describe('CoreEngine', () => {
       ));
       registry.register(createStubPlugin(
         'healthy-plugin',
-        ({trigger}) => trigger.event === 'pull_request' && trigger.action === 'opened',
+        ({trigger}) =>
+          trigger.event === 'pull_request' && trigger.action === 'opened',
         async () => {
           executed.push('healthy-plugin');
           return successfulResult('ok');
@@ -174,7 +186,7 @@ describe('CoreEngine', () => {
         logs.some((line) => line.includes('2 plugin(s): 1 succeeded, 1 failed'))
       );
       assert.ok(
-        logs.some(
+        errors.some(
           (line) => line.includes('failing-plugin') && line.includes('boom')
         )
       );
@@ -184,12 +196,13 @@ describe('CoreEngine', () => {
   });
 
   it('preserves the stack trace of a failed plugin execution', async () => {
-    const { logs, restore } = captureLogs();
+    const { errors, restore } = captureLogs();
     try {
       const registry = new PluginRegistry();
       registry.register(createStubPlugin(
         'stack-plugin',
-        ({trigger}) => trigger.event === 'pull_request' && trigger.action === 'opened',
+        ({trigger}) =>
+          trigger.event === 'pull_request' && trigger.action === 'opened',
         async () => {
           throw new Error('boom');
         }
@@ -200,7 +213,7 @@ describe('CoreEngine', () => {
         createExecutionContext({event: 'pull_request', action: 'opened'})
       );
 
-      const failure = logs.find((line) => line.includes('stack-plugin'));
+      const failure = errors.find((line) => line.includes('stack-plugin'));
       assert.ok(failure !== undefined);
       assert.match(failure, /Error: boom/);
       assert.match(failure, /at .*engine\.test/);
@@ -209,8 +222,8 @@ describe('CoreEngine', () => {
     }
   });
 
-  it('checks applicability once in order and isolates predicate failures', async () => {
-    const {logs, restore} = captureLogs();
+  it('checks each plugin once and counts predicate failures', async () => {
+    const {logs, errors, restore} = captureLogs();
     const calls: string[] = [];
     try {
       const registry = new PluginRegistry();
@@ -236,12 +249,12 @@ describe('CoreEngine', () => {
       assert.deepStrictEqual(calls, [
         'check broken', 'check healthy', 'run healthy',
       ]);
-      assert.ok(logs.some((line) =>
+      assert.ok(errors.some((line) =>
         line.includes("'broken' failed in canHandle()") &&
         line.includes('predicate failed')
       ));
       assert.ok(logs.some((line) =>
-        line.includes('Executed 1 plugin(s): 1 succeeded, 0 failed.')
+        line.includes('Results for 2 plugin(s): 1 succeeded, 1 failed.')
       ));
     } finally {
       restore();
@@ -280,7 +293,9 @@ describe('CoreEngine', () => {
   it('rejects a supplied empty trigger action', async () => {
     const engine = new CoreEngine(new PluginRegistry());
     await assert.rejects(
-      engine.execute(createExecutionContext({event: 'pull_request', action: ''})),
+      engine.execute(
+        createExecutionContext({event: 'pull_request', action: ''})
+      ),
       /trigger\.action must be a nonempty string/
     );
   });

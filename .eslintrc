@@ -2,6 +2,18 @@
   "extends": [
     "eslint:recommended",
   ],
+  "overrides": [
+    {
+      "files": ["src/**/*.ts", "spec/core/**/*.ts"],
+      "parser": "@typescript-eslint/parser",
+      "rules": {
+        "dot-notation": ["error", {"allowKeywords": true}],
+        "quote-props": ["error", "as-needed"],
+        "camelcase": ["error", {"properties": "never", "allow": ["^default_branch$"]}],
+        "func-style": ["error", "declaration", {"allowArrowFunctions": true}]
+      }
+    }
+  ],
   "parserOptions": {
     "ecmaVersion": 11,
   },
