@@ -29,7 +29,9 @@ import { createExecutionContext } from './testHelpers';
 describe('ExecutionContext', () => {
   describe('validate', () => {
     it('accepts a fully populated execution context', () => {
-      const context = createExecutionContext({event: 'pull_request', action: 'opened'});
+      const context = createExecutionContext(
+        {event: 'pull_request', action: 'opened'}
+      );
       assert.doesNotThrow(() => context.validate());
     });
 
@@ -44,7 +46,9 @@ describe('ExecutionContext', () => {
     });
 
     it('rejects an execution context without a trigger', () => {
-      const context = createExecutionContext({event: 'pull_request', action: 'opened'});
+      const context = createExecutionContext(
+        {event: 'pull_request', action: 'opened'}
+      );
       (context as unknown as { trigger: Trigger }).trigger =
         undefined as unknown as Trigger;
       assert.throws(
@@ -68,7 +72,9 @@ describe('ExecutionContext', () => {
     });
 
     it('rejects an execution context with an empty trigger action', () => {
-      const context = createExecutionContext({event: 'pull_request', action: ''});
+      const context = createExecutionContext(
+        {event: 'pull_request', action: ''}
+      );
       assert.throws(
         () => context.validate(),
         (err: Error) => (
@@ -144,7 +150,7 @@ describe('ExecutionContext', () => {
       );
     });
 
-    it('rejects an execution context whose plugin configuration is malformed', () => {
+    it('rejects contexts with malformed plugin settings', () => {
       const context = createExecutionContext(
         {event: 'pull_request', action: 'opened'},
         {

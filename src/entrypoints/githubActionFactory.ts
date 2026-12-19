@@ -71,9 +71,9 @@ export class WorkspaceRepositoryFileReader implements RepositoryFileReader {
    *   absent.
    */
   async readRepositoryFile(
-    _repository: RepositoryContext,
-    filePath: string,
-    _ref: string
+      _repository: RepositoryContext,
+      filePath: string,
+      _ref: string
   ): Promise<string | undefined> {
     try {
       return await readFile(join(this.workspaceDirectory, filePath), 'utf8');
@@ -123,7 +123,10 @@ export function createScheduledExecution(
       engine: engine,
       configurationLoader: configurationLoader,
       createGitHubClient: (repository: RepositoryContext) =>
-        new OppiabotGitHubClient(options.createApiClient(repository), repository),
+        new OppiabotGitHubClient(
+          options.createApiClient(repository
+          ), repository
+        ),
       environment: environment
     });
 }
