@@ -13,7 +13,7 @@
 // limitations under the License.
 
 /**
- * @fileoverview Oppiabot plugin contract and registration metadata.
+ * @fileoverview Oppiabot plugin contract.
  */
 
 import { ConfigSchema } from '../types/repository_configuration';
@@ -57,14 +57,9 @@ export interface PluginResult {
 }
 
 /**
- * Represents an isolated workflow implementation that can be executed by the
- * Core Engine for supported execution triggers, including GitHub events and
- * scheduled executions.
- *
- * New Oppiabot workflows are implemented as independent plugins implementing
- * this contract, allowing workflow logic to evolve without modifying the Core
- * Engine. Plugins are explicitly registered with the Plugin Registry during
- * application initialization.
+ * An Oppiabot plugin handles one workflow, such as labeling pull requests.
+ * Register it by name in the Plugin Registry. The engine calls canHandle()
+ * to decide whether to run the plugin for a given event.
  */
 export interface OppiabotPlugin {
   /** Unique identifier used to register the plugin. */
@@ -76,7 +71,7 @@ export interface OppiabotPlugin {
    * Returns whether the plugin can handle the supplied execution context.
    *
    * During selection, the caller supplies a validated context and selects
-   * this plugin only if the check returns true. Use the supplied data. The check
+   * this plugin only if the check returns true. The check
    * must be synchronous, deterministic, and free of side effects. Fetch
    * external data and perform workflow actions in execute().
    *
@@ -92,8 +87,8 @@ export interface OppiabotPlugin {
    * `execute()` encounters an error, it should throw it; the caller is
    * responsible for handling the error.
    *
-   * @param {ExecutionContext} context - Contains GitHub event information,
-   *   repository details, configuration, and runtime execution state.
+   * @param {ExecutionContext} context - The event, payload and repository for
+   *   this run, plus any configuration and webhook delivery ID.
    * @returns {Promise<PluginResult>} Result of the plugin execution describing
    *   the actions performed, message, and execution status.
    * @throws {PluginConfigurationError} if required plugin configuration is
