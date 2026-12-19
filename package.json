@@ -7,7 +7,7 @@
   "repository": "https://github.com/oppiabot/oppiabot.git",
   "scripts": {
     "dev": "nodemon",
-    "lint": "eslint *.js ./spec/*.js ./lib/*.js actions/**/*.js --fix",
+    "lint": "eslint *.js ./spec/*.js ./lib/*.js actions/**/*.js \"src/**/*.ts\" \"spec/core/**/*.ts\"",
     "start": "probot run ./index.js",
     "sheets-setup": "node ./sheetsSetup.js",
     "test": "node ./spec/setup.js",
@@ -35,6 +35,8 @@
     ]
   },
   "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@typescript-eslint/parser": "^8.46.4",
     "@vercel/ncc": "^0.38.3",
     "eslint": "^8.41.0",
     "husky": "^8.0.3",
@@ -44,8 +46,7 @@
     "nyc": "^15.1.0",
     "smee-client": "^1.2.3",
     "standard": "^17.0.0",
-    "typescript": "^5.5.0",
-    "@types/node": "^20.14.0"
+    "typescript": "^5.5.0"
   },
   "engines": {
     "node": ">= 18.0.0"
