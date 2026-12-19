@@ -24,9 +24,7 @@ import { PluginRegistry } from './pluginRegistry';
 /**
  * Runs the plugins that accept the supplied `ExecutionContext`.
  *
- * Webhook handlers and scheduled workflows pass an `ExecutionContext` to
- * `execute()`. The engine validates the context, selects and runs plugins,
- * and logs the results.
+ * The engine validates the input, selects enabled plugins and reports results.
  *
  * A plugin's dry-run client records GitHub mutations and still allows reads.
  */
@@ -39,8 +37,9 @@ export class CoreEngine {
    * Executes the plugins applicable to the current execution.
    *
    * Checks each enabled plugin's `canHandle()` once in registration order.
-   * Predicate failures are logged separately and skip that plugin. Selected
-   * plugins run in the same order. A thrown error or invalid result is recorded
+   * If canHandle() throws, the engine records a failure and skips that
+   * plugin. Selected plugins run in order. The engine records a thrown
+   * error or invalid result
    * as a failed execution, and the engine continues with the remaining plugins.
    * Error stacks are logged when available.
    *
@@ -58,23 +57,24 @@ export class CoreEngine {
     context.validate();
 
     const plugins: OppiabotPlugin[] = [];
+    const selectionFailures: OppiabotPlugin[] = [];
+    const results: PluginResult[] = [];
     for (const plugin of this.pluginRegistry.resolvePlugins(context)) {
       try {
         if (plugin.canHandle(context)) {
           plugins.push(plugin);
         }
       } catch (error) {
-        console.log(
-          `[CoreEngine] Plugin '${plugin.name}' failed in canHandle():\n` +
-            describeError(error)
-        );
+        selectionFailures.push(plugin);
+        results.push(this.failureResult(
+          `canHandle() threw:\n${describeError(error)}`
+        ));
       }
     }
-    const results: PluginResult[] = [];
     for (const plugin of plugins) {
       results.push(await this.executePlugin(plugin, context));
     }
-    this.reportResults(plugins, results);
+    this.reportResults([...selectionFailures, ...plugins], results);
   }
 
   /**
@@ -99,8 +99,8 @@ export class CoreEngine {
    *   longer satisfies its schema.
    */
   private contextForPlugin(
-    plugin: OppiabotPlugin,
-    context: ExecutionContext
+      plugin: OppiabotPlugin,
+      context: ExecutionContext
   ): ExecutionContext {
     const githubClient = context.githubClient;
     const configuration = context.configuration;
@@ -121,30 +121,29 @@ export class CoreEngine {
   /**
    * Reports the aggregated results of one execution.
    *
-   * The engine reports results by logging them: a one-line summary of how many
-   * plugins ran and how many succeeded, followed by one line per failed plugin.
+   * The summary counts failures during both selection and execution.
    * Each failure line names the plugin, so a failure is always attributable
    * even when the plugin supplied only its own `message`.
    *
-   * @param {readonly OppiabotPlugin[]} plugins - The plugins that were run, in
+   * @param {readonly OppiabotPlugin[]} plugins - The plugins with results, in
    *   the same order as `results`.
    * @param {readonly PluginResult[]} results - The result of each plugin, one
    *   per entry of `plugins`.
    */
   private reportResults(
-    plugins: readonly OppiabotPlugin[],
-    results: readonly PluginResult[]
+      plugins: readonly OppiabotPlugin[],
+      results: readonly PluginResult[]
   ): void {
     const succeeded = results.filter((result) => result.success).length;
     const failed = results.length - succeeded;
     console.log(
-      `[CoreEngine] Executed ${results.length} plugin(s): ` +
+      `[CoreEngine] Results for ${results.length} plugin(s): ` +
         `${succeeded} succeeded, ${failed} failed.`
     );
     for (let index = 0; index < results.length; index++) {
       const result = results[index];
       if (!result.success) {
-        console.log(
+        console.error(
           `[CoreEngine] Plugin '${plugins[index].name}' failed: ` +
             `${result.message}`
         );
@@ -161,7 +160,8 @@ export class CoreEngine {
    * originated.
    *
    * @param {OppiabotPlugin} plugin - The plugin to execute.
-   * @param {ExecutionContext} context - The execution context. The plugin
+   * @param {ExecutionContext} context - The event, payload, repository and
+   *   configuration for this run. The plugin
    *   receives a copy whose GitHub client is configured for its Dry-Run mode.
    * @returns {Promise<PluginResult>} The plugin's own result on success, or a
    *   result with `success: false`, an empty `actions` array, and the failure
@@ -169,8 +169,8 @@ export class CoreEngine {
    *   rejects.
    */
   private async executePlugin(
-    plugin: OppiabotPlugin,
-    context: ExecutionContext
+      plugin: OppiabotPlugin,
+      context: ExecutionContext
   ): Promise<PluginResult> {
     try {
       const result = await plugin.execute(this.contextForPlugin(
