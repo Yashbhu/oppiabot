@@ -16,9 +16,9 @@
  * @fileoverview ExecutionContext domain object.
  */
 
-import { RepositoryContext } from '../types/repository';
+import { RepositoryContext } from '../models/repository';
 import { RepositoryConfiguration } from
-  '../types/repository_configuration';
+  '../models/repository_configuration';
 
 /** The event that started a webhook or scheduled execution. */
 export interface Trigger {
@@ -87,8 +87,6 @@ export class ExecutionContext {
   ) {}
 
   /**
-   * Checks that this execution context can be executed.
-   *
    * Requires a nonempty string event, a nonempty string action if supplied,
    * and a repository. Payload, configuration, and delivery ID are optional
    * for validation.

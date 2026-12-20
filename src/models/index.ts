@@ -13,7 +13,7 @@
 // limitations under the License.
 
 /**
- * @fileoverview Public exports for shared Oppiabot type definitions.
+ * @fileoverview Public exports for shared Oppiabot repository models.
  */
 
 export { RepositoryContext } from './repository';

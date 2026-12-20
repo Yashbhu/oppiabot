@@ -16,7 +16,7 @@
  * @fileoverview Oppiabot plugin contract.
  */
 
-import { ConfigSchema } from '../types/repository_configuration';
+import { ConfigSchema } from '../models/repository_configuration';
 import { ExecutionContext } from './execution_context';
 
 /**

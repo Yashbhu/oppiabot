@@ -20,9 +20,9 @@ import {
   OppiabotPlugin,
   PluginResult,
   PluginRegistry
-} from '../../src/core';
-import { ConfigSchema } from '../../src/types';
-import { createExecutionContext } from './testHelpers';
+} from './index';
+import { ConfigSchema } from '../models';
+import { createExecutionContext } from '../../spec/core/testHelpers';
 
 /**
  * Captures summary and error output for the duration of one test.

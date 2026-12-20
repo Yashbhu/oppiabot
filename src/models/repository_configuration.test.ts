@@ -18,9 +18,10 @@ import {
   ConfigSchema,
   ConfigurationValidationError,
   RepositoryConfiguration
-} from '../../src/types';
+} from './repository_configuration';
 
 describe('ConfigSchema', () => {
+  const plugin = 'stale-pr-notifier';
   const schema = new ConfigSchema(
     {
       stale_days: { type: 'number' },
@@ -36,15 +37,16 @@ describe('ConfigSchema', () => {
         stale_days: 7,
         stale_label: 'stale',
         enabled: true,
-      });
+      }, plugin);
     });
   });
 
   it('throws when a required field is missing', () => {
     assert.throws(
-      () => schema.validate({ stale_label: 'stale' }),
+      () => schema.validate({ stale_label: 'stale' }, plugin),
       (err) => (
         err instanceof ConfigurationValidationError &&
+        err.message.includes(plugin) &&
         err.message.includes('stale_days')
       )
     );
@@ -52,9 +54,10 @@ describe('ConfigSchema', () => {
 
   it('throws when an unsupported field is provided', () => {
     assert.throws(
-      () => schema.validate({ stale_days: 7, unknown_field: 1 }),
+      () => schema.validate({ stale_days: 7, unknown_field: 1 }, plugin),
       (err) => (
         err instanceof ConfigurationValidationError &&
+        err.message.includes(plugin) &&
         err.message.includes('unknown_field')
       )
     );
@@ -62,9 +65,10 @@ describe('ConfigSchema', () => {
 
   it('throws when a field value has the wrong type', () => {
     assert.throws(
-      () => schema.validate({ stale_days: 'seven' }),
+      () => schema.validate({ stale_days: 'seven' }, plugin),
       (err) => (
         err instanceof ConfigurationValidationError &&
+        err.message.includes(plugin) &&
         err.message.includes('stale_days')
       )
     );
@@ -76,9 +80,10 @@ describe('ConfigSchema', () => {
       []
     );
     assert.throws(
-      () => objectSchema.validate({ options: null }),
+      () => objectSchema.validate({ options: null }, plugin),
       (err) => (
         err instanceof ConfigurationValidationError &&
+        err.message.includes(plugin) &&
         err.message.includes('options')
       )
     );
@@ -86,24 +91,27 @@ describe('ConfigSchema', () => {
 
   it('throws when a field value is not in the allowed enum', () => {
     assert.throws(
-      () => schema.validate({ stale_days: 7, stale_label: 'urgent' }),
+      () => schema.validate({ stale_days: 7, stale_label: 'urgent' }, plugin),
       (err) => (
         err instanceof ConfigurationValidationError &&
-        err.message.includes('stale_label')
+        err.message.includes(plugin) &&
+        err.message.includes('stale_label') &&
+        err.message.includes('urgent')
       )
     );
   });
 
   it('accepts an empty schema', () => {
     const emptySchema = new ConfigSchema({}, []);
-    assert.doesNotThrow(() => emptySchema.validate({}));
+    assert.doesNotThrow(() => emptySchema.validate({}, plugin));
   });
 
   it('rejects an inherited Object property as an unsupported field', () => {
     assert.throws(
-      () => schema.validate({ stale_days: 7, toString: 'x' }),
+      () => schema.validate({ stale_days: 7, toString: 'x' }, plugin),
       (err) => (
         err instanceof ConfigurationValidationError &&
+        err.message.includes(plugin) &&
         err.message.includes('toString')
       )
     );
@@ -112,9 +120,10 @@ describe('ConfigSchema', () => {
   it('does not treat an inherited Object property as a required field', () => {
     const requiredSchema = new ConfigSchema({}, ['constructor']);
     assert.throws(
-      () => requiredSchema.validate({}),
+      () => requiredSchema.validate({}, plugin),
       (err) => (
         err instanceof ConfigurationValidationError &&
+        err.message.includes(plugin) &&
         err.message.includes('constructor')
       )
     );

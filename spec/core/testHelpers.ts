@@ -19,7 +19,7 @@ import {
 import {
   RepositoryConfiguration,
   RepositoryContext
-} from '../../src/types';
+} from '../../src/models';
 
 /**
  * Creates an initialized ExecutionContext for use in tests.
