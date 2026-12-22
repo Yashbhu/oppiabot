@@ -70,8 +70,8 @@ export interface OppiabotPlugin {
   /**
    * Returns whether the plugin can handle the supplied execution context.
    *
-   * During selection, the caller supplies a validated context and selects
-   * this plugin only if the check returns true. The check
+   * The caller passes a validated context to canHandle() and calls execute()
+   * only when canHandle() returns true. This method
    * must be synchronous, deterministic, and free of side effects. Fetch
    * external data and perform workflow actions in execute().
    *
@@ -99,9 +99,7 @@ export interface OppiabotPlugin {
 }
 
 /**
- * Error thrown by the Plugin Registry when a plugin cannot be registered or
- * resolved, for example when a plugin is registered under a name that is
- * already taken.
+ * Thrown when a plugin name is already registered.
  */
 export class PluginResolutionError extends Error {
   constructor(message: string) {

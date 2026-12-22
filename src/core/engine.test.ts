@@ -16,6 +16,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CoreEngine,
+  ExecutionContext,
   ExecutionContextValidationError,
   OppiabotPlugin,
   PluginResult,
@@ -299,4 +300,68 @@ describe('CoreEngine', () => {
       /trigger\.action must be a nonempty string/
     );
   });
+});
+
+describe('Invalid plugin results', () => {
+  for (const value of [
+    undefined, null, {}, {success: 'yes', message: '', actions: []},
+    {success: true, message: 1, actions: []},
+    {success: true, message: '', actions: null},
+    {success: true, message: '', actions: ['UNKNOWN']},
+  ]) {
+    it(`isolates invalid result ${JSON.stringify(value)}`, async () => {
+      const captured = captureLogs();
+      try {
+        const registry = new PluginRegistry();
+        registry.register(createStubPlugin(
+          'broken', () => true, async () => value as PluginResult));
+        let continued = false;
+        registry.register(createStubPlugin('healthy', () => true, async () => {
+          continued = true;
+          return successfulResult('done');
+        }));
+        const context = new ExecutionContext(
+          {event: 'issues', action: 'opened'},
+          {},
+          createExecutionContext({event: 'issues'}).repository,
+          undefined,
+          'delivery-123'
+        );
+        await new CoreEngine(registry).execute(context);
+        assert.equal(continued, true);
+        assert.ok(captured.logs.some((line) =>
+          line.includes('1 succeeded, 1 failed')));
+        assert.equal(captured.errors.length, 1);
+        const error = JSON.parse(captured.errors[0]);
+        assert.equal(error.severity, 'ERROR');
+        assert.equal(error.repository, 'oppia/oppiabot');
+        assert.equal(error.event, 'issues');
+        assert.equal(error.action, 'opened');
+        assert.equal(error.deliveryId, 'delivery-123');
+        assert.match(error.message, /broken.*failed to execute/);
+        assert.match(error.message, /invalid PluginResult/);
+      } finally {
+        captured.restore();
+      }
+    });
+  }
+});
+
+it('continues when formatting a thrown value fails', async () => {
+  const captured = captureLogs();
+  try {
+    const registry = new PluginRegistry();
+    registry.register(createStubPlugin('broken', () => true, async () => {
+      throw Object.create(null);
+    }));
+    registry.register(createStubPlugin('healthy', () => true, async () =>
+      successfulResult('done')));
+    await new CoreEngine(registry).execute(
+      createExecutionContext({event: 'issues'}));
+    assert.match(JSON.parse(captured.errors[0]).message, /Unable to format/);
+    assert.ok(captured.logs.some((line) =>
+      line.includes('1 succeeded, 1 failed')));
+  } finally {
+    captured.restore();
+  }
 });

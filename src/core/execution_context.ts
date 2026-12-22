@@ -39,8 +39,8 @@ export interface Trigger {
  * `pull_request.opened` delivery. A scheduled entrypoint sets this to
  * whatever input its scheduled workflow supplies.
  *
- * The Core Engine does not read this field; it is handed to each resolved
- * plugin, and the plugin decides which parts of it to use.
+ * The Core Engine passes this field to each plugin whose canHandle()
+ * returns true. The plugin decides which parts of it to use.
  */
 export type RuntimeEventPayload = Record<string, unknown>;
 
@@ -49,7 +49,8 @@ export type RuntimeEventPayload = Record<string, unknown>;
  *
  * An entrypoint (a webhook handler or a scheduled workflow) constructs one
  * instance per triggered run and passes it to `CoreEngine.execute()`, which
- * passes the same instance to every resolved plugin. All fields are readonly,
+ * passes the same instance to each plugin whose canHandle() returns true.
+ * All fields are readonly,
  * so their properties cannot be reassigned through the typed API. The nested
  * objects they reference are not frozen, so plugins must treat them as
  * read-only and must not mutate them.

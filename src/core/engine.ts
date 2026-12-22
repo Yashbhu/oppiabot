@@ -18,7 +18,7 @@
 
 import { ExecutionContext } from './execution_context';
 import { OppiabotPlugin } from './plugin';
-import { PluginResult } from './plugin';
+import { PluginAction, PluginResult } from './plugin';
 import { PluginRegistry } from './pluginRegistry';
 
 /**
@@ -73,7 +73,7 @@ export class CoreEngine {
     for (const plugin of plugins) {
       results.push(await this.executePlugin(plugin, context));
     }
-    this.reportResults(results);
+    this.reportResults(results, context);
   }
 
   /**
@@ -84,8 +84,12 @@ export class CoreEngine {
    *
    * @param {readonly PluginResult[]} results - The results collected for the
    *   execution, including failures during plugin selection.
+   * @param {ExecutionContext} context - Repository and event identifiers
+   *   included in error logs.
    */
-  private reportResults(results: readonly PluginResult[]): void {
+  private reportResults(
+      results: readonly PluginResult[], context: ExecutionContext
+  ): void {
     const succeeded = results.filter((result) => result.success).length;
     const failed = results.length - succeeded;
     console.log(
@@ -94,7 +98,14 @@ export class CoreEngine {
     );
     for (const result of results) {
       if (!result.success) {
-        console.error(`[CoreEngine] ${result.message}`);
+        console.error(JSON.stringify({
+          severity: 'ERROR',
+          repository: context.repository.getFullName(),
+          event: context.trigger.event,
+          action: context.trigger.action ?? null,
+          deliveryId: context.deliveryId ?? null,
+          message: result.message,
+        }));
       }
     }
   }
@@ -104,22 +115,36 @@ export class CoreEngine {
    * result.
    *
    * The error's stack trace is kept: it is appended to the returned `message`
-   * after the summary line, so a failure that reaches a log or a comment can
-   * still be traced back to where it was thrown.
+   * after the summary line so error logs identify where it was thrown.
    *
    * @param {OppiabotPlugin} plugin - The plugin to execute.
    * @param {ExecutionContext} context - The event, payload and repository for
    *   this run, plus any configuration and webhook delivery ID.
    * @returns {Promise<PluginResult>} The plugin's own result on success, or a
    *   result with `success: false`, an empty `actions` array, and the failure
-   *   details in `message` if the plugin throws. Never rejects.
+   *   details in `message` if the plugin throws or returns an invalid result.
    */
   private async executePlugin(
       plugin: OppiabotPlugin,
       context: ExecutionContext
   ): Promise<PluginResult> {
     try {
-      return await plugin.execute(context);
+      const result: unknown = await plugin.execute(context);
+      if (
+        typeof result !== 'object' || result === null ||
+        !('success' in result) || typeof result.success !== 'boolean' ||
+        !('message' in result) || typeof result.message !== 'string' ||
+        !('actions' in result) || !Array.isArray(result.actions) ||
+        !result.actions.every((action: unknown) =>
+          Object.values(PluginAction).includes(action as PluginAction))
+      ) {
+        throw new Error('Plugin returned an invalid PluginResult.');
+      }
+      return {
+        success: result.success,
+        message: result.message,
+        actions: result.actions,
+      };
     } catch (err) {
       return {
         actions: [],
@@ -139,7 +164,10 @@ export class CoreEngine {
  * @returns {string} The error detail for reporting.
  */
 function describeError(error: unknown): string {
-  return error instanceof Error && error.stack !== undefined ?
-    error.stack :
-    String(error);
+  try {
+    const stack = error instanceof Error ? error.stack : undefined;
+    return typeof stack === 'string' ? stack : String(error);
+  } catch {
+    return 'Unable to format the value thrown by the plugin.';
+  }
 }

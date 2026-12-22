@@ -19,14 +19,14 @@
 /**
  * Represents repository information required during Oppiabot execution.
  *
- * default_branch is populated by the runtime entrypoint or repository
- * metadata lookup before repository configuration is loaded.
+ * The caller supplies the owner, repository name, and default branch
+ * before repository configuration is loaded.
  */
 export class RepositoryContext {
   constructor(
     public readonly owner: string,
     public readonly name: string,
-    public readonly default_branch: string
+    public readonly defaultBranch: string
   ) {}
 
   /**

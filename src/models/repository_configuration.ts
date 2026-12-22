@@ -117,7 +117,7 @@ export interface PluginConfiguration {
   /** Whether the plugin is enabled for the repository. */
   enabled: boolean;
   /** Whether the plugin should execute in Dry-Run mode. */
-  dry_run: boolean;
+  dryRun: boolean;
   /** Plugin-specific configuration values. */
   settings: Record<string, unknown>;
 }
