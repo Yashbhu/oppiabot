@@ -19,9 +19,9 @@ import {
   PluginResolutionError,
   PluginResult,
   PluginRegistry
-} from '../../src/core';
-import { ConfigSchema } from '../../src/types';
-import { ExecutionContext } from '../../src/core';
+} from './index';
+import { ConfigSchema } from '../models';
+import { ExecutionContext } from './index';
 
 /**
  * Creates a stub plugin for test purposes.

@@ -16,9 +16,9 @@
  * @fileoverview ExecutionContext domain object.
  */
 
-import { RepositoryContext } from '../types/repository';
+import { RepositoryContext } from '../models/repository';
 import { RepositoryConfiguration } from
-  '../types/repository_configuration';
+  '../models/repository_configuration';
 
 /** The event that started a webhook or scheduled execution. */
 export interface Trigger {
@@ -39,8 +39,8 @@ export interface Trigger {
  * `pull_request.opened` delivery. A scheduled entrypoint sets this to
  * whatever input its scheduled workflow supplies.
  *
- * The Core Engine does not read this field; it is handed to each resolved
- * plugin, and the plugin decides which parts of it to use.
+ * The Core Engine passes this field to each plugin whose canHandle()
+ * returns true. The plugin decides which parts of it to use.
  */
 export type RuntimeEventPayload = Record<string, unknown>;
 
@@ -49,7 +49,8 @@ export type RuntimeEventPayload = Record<string, unknown>;
  *
  * An entrypoint (a webhook handler or a scheduled workflow) constructs one
  * instance per triggered run and passes it to `CoreEngine.execute()`, which
- * passes the same instance to every resolved plugin. All fields are readonly,
+ * passes the same instance to each plugin whose canHandle() returns true.
+ * All fields are readonly,
  * so their properties cannot be reassigned through the typed API. The nested
  * objects they reference are not frozen, so plugins must treat them as
  * read-only and must not mutate them.
@@ -87,24 +88,22 @@ export class ExecutionContext {
   ) {}
 
   /**
-   * Checks that this execution context can be executed.
-   *
-   * Requires a trigger with a nonempty string event and, if supplied, a
-   * nonempty string action. A repository and any supplied configuration must
-   * pass their validate() methods. This method does not inspect payload or
-   * deliveryId.
+   * Validates the trigger and repository. The event and any supplied action
+   * must be nonempty strings. If a configuration is supplied, this checks
+   * only its structure (version, plugin entries, enabled and dryRun flags,
+   * and settings objects). Plugin-specific ConfigSchema rules apply when
+   * schemas are passed to RepositoryConfiguration.validate().
+   * Payload and deliveryId are not inspected.
    *
    * @throws {ExecutionContextValidationError} if the trigger, repository,
-   *   or provided configuration is invalid. The error identifies the
-   *   invalid component and includes its validation error message.
-   *   Returns without throwing if every check passes.
+   *   or supplied configuration is invalid.
    */
   validate(): void {
     if (
       this.trigger === undefined ||
       this.trigger === null ||
       typeof this.trigger.event !== 'string' ||
-      this.trigger.event === ''
+      this.trigger.event.trim() === ''
     ) {
       throw new ExecutionContextValidationError(
         'The execution context must define a trigger, and trigger.event ' +
@@ -113,7 +112,8 @@ export class ExecutionContext {
     }
     if (
       this.trigger.action !== undefined &&
-      (typeof this.trigger.action !== 'string' || this.trigger.action === '')
+      (typeof this.trigger.action !== 'string' ||
+        this.trigger.action.trim() === '')
     ) {
       throw new ExecutionContextValidationError(
         'The execution context trigger.action must be a nonempty string ' +
@@ -125,28 +125,32 @@ export class ExecutionContext {
         'The execution context must define repository.'
       );
     }
-    try {
-      this.repository.validate();
-    } catch (error) {
-      const errorMessage = (
-        error instanceof Error ? error.message : String(error)
-      );
+    this.validateComponent('repository', this.repository);
+    if (this.configuration === null) {
       throw new ExecutionContextValidationError(
-        'The execution context contains an invalid repository: ' + errorMessage
+        'The execution context configuration cannot be null.'
       );
     }
-    if (this.configuration !== undefined && this.configuration !== null) {
-      try {
-        this.configuration.validate();
-      } catch (error) {
-        const errorMessage = (
-          error instanceof Error ? error.message : String(error)
-        );
-        throw new ExecutionContextValidationError(
-          'The execution context contains an invalid configuration: ' +
-          errorMessage
-        );
-      }
+    if (this.configuration !== undefined) {
+      this.validateComponent('configuration', this.configuration);
+    }
+  }
+
+  /**
+   * Identifies the failing component and preserves its validation error.
+   */
+  private validateComponent(
+      name: 'repository' | 'configuration',
+      component: RepositoryContext | RepositoryConfiguration
+  ): void {
+    try {
+      component.validate();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new ExecutionContextValidationError(
+        `The execution context contains an invalid ${name}: ${message}`,
+        { cause: error }
+      );
     }
   }
 }
@@ -155,8 +159,8 @@ export class ExecutionContext {
  * Error thrown when an ExecutionContext is invalid.
  */
 export class ExecutionContextValidationError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = 'ExecutionContextValidationError';
   }
 }

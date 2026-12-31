@@ -4,5 +4,6 @@
     "rootDir": ".",
     "noEmit": false
   },
+  "exclude": [],
   "include": ["src/**/*.ts", "spec/**/*.ts"]
 }

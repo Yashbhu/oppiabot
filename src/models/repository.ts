@@ -19,14 +19,14 @@
 /**
  * Represents repository information required during Oppiabot execution.
  *
- * default_branch is populated by the runtime entrypoint or repository
- * metadata lookup before repository configuration is loaded.
+ * The caller supplies the owner, repository name, and default branch
+ * before repository configuration is loaded.
  */
 export class RepositoryContext {
   constructor(
     public readonly owner: string,
     public readonly name: string,
-    public readonly default_branch: string
+    public readonly defaultBranch: string
   ) {}
 
   /**
@@ -41,27 +41,20 @@ export class RepositoryContext {
   /**
    * Validates the repository context domain object.
    *
-   * @throws {RepositoryContextValidationError} if the owner, name, or default
-   *   branch is undefined, null, or empty.
+   * @throws {RepositoryContextValidationError} listing every field that
+   *   lacks a nonempty string after trimming whitespace.
    */
   validate(): void {
     const invalidFields: string[] = [];
-    if (this.owner === undefined || this.owner === null || this.owner === '') {
-      invalidFields.push('owner');
-    }
-    if (this.name === undefined || this.name === null || this.name === '') {
-      invalidFields.push('name');
-    }
-    if (
-      this.default_branch === undefined ||
-      this.default_branch === null ||
-      this.default_branch === ''
-    ) {
-      invalidFields.push('default_branch');
+    for (const field of ['owner', 'name', 'defaultBranch'] as const) {
+      const value = this[field];
+      if (typeof value !== 'string' || value.trim() === '') {
+        invalidFields.push(field);
+      }
     }
     if (invalidFields.length > 0) {
       throw new RepositoryContextValidationError(
-        'The repository context contains empty fields: ' +
+        'The repository context must define nonempty strings for: ' +
         invalidFields.join(', ') + '.'
       );
     }
